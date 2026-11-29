@@ -5,25 +5,29 @@
             "url": "https://github.com/phalcon/cphalcon",
             "stars": 10815,
             "stable": {
-                "tag": "v5.23.0",
-                "version": "5.23.0",
-                "date": "2026-10-15"
+                "tag": "v5.24.1",
+                "version": "5.24.1",
+                "date": "2026-11-28"
             },
             "latest": {
-                "tag": "v5.23.0",
-                "version": "5.23.0",
-                "date": "2026-10-15"
+                "tag": "v5.24.1",
+                "version": "5.24.1",
+                "date": "2026-11-28"
             }
         },
         {
             "id": "phalcon/phalcon",
             "url": "https://github.com/phalcon/phalcon",
             "stars": 258,
-            "stable": null,
+            "stable": {
+                "tag": "v6.0.0",
+                "version": "6.0.0",
+                "date": "2026-11-28"
+            },
             "latest": {
-                "tag": "v6.0.0RC4",
-                "version": "6.0.0RC4",
-                "date": "2026-10-15"
+                "tag": "v6.0.0",
+                "version": "6.0.0",
+                "date": "2026-11-28"
             }
         },
         {
@@ -38,14 +42,14 @@
             "url": "https://github.com/zephir-lang/zephir",
             "stars": 3377,
             "stable": {
-                "tag": "1.10.0",
-                "version": "1.10.0",
-                "date": "2026-11-24"
+                "tag": "1.11.0",
+                "version": "1.11.0",
+                "date": "2026-11-28"
             },
             "latest": {
-                "tag": "1.10.0",
-                "version": "1.10.0",
-                "date": "2026-11-24"
+                "tag": "1.11.0",
+                "version": "1.11.0",
+                "date": "2026-11-28"
             }
         },
         {
@@ -75,14 +79,14 @@
             "url": "https://github.com/phalcon/talon",
             "stars": 3,
             "stable": {
-                "tag": "v1.0.4",
-                "version": "1.0.4",
-                "date": "2026-09-09"
+                "tag": "v1.0.5",
+                "version": "1.0.5",
+                "date": "2026-11-28"
             },
             "latest": {
-                "tag": "v1.0.4",
-                "version": "1.0.4",
-                "date": "2026-09-09"
+                "tag": "v1.0.5",
+                "version": "1.0.5",
+                "date": "2026-11-28"
             }
         },
         {
