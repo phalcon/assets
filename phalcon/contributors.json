@@ -4,7 +4,7 @@
             "login": "niden",
             "url": "https://github.com/niden",
             "avatar": "https://avatars.githubusercontent.com/u/1073784?v=4",
-            "contributions": 12201
+            "contributions": 12572
         },
         {
             "login": "sergeyklay",
@@ -16,7 +16,7 @@
             "login": "Jeckerson",
             "url": "https://github.com/Jeckerson",
             "avatar": "https://avatars.githubusercontent.com/u/3289702?v=4",
-            "contributions": 3667
+            "contributions": 3675
         },
         {
             "login": "andresgutierrez",
@@ -517,6 +517,12 @@
             "contributions": 9
         },
         {
+            "login": "QUAD69",
+            "url": "https://github.com/QUAD69",
+            "avatar": "https://avatars.githubusercontent.com/u/67472512?v=4",
+            "contributions": 9
+        },
+        {
             "login": "wamxx",
             "url": "https://github.com/wamxx",
             "avatar": "https://avatars.githubusercontent.com/u/6209716?v=4",
@@ -593,12 +599,6 @@
             "url": "https://github.com/mbrostami",
             "avatar": "https://avatars.githubusercontent.com/u/2211437?v=4",
             "contributions": 7
-        },
-        {
-            "login": "duythien",
-            "url": "https://github.com/duythien",
-            "avatar": "https://avatars.githubusercontent.com/u/1762691?v=4",
-            "contributions": 6
         }
     ]
 }
