@@ -3,7 +3,7 @@
         {
             "id": "phalcon/cphalcon",
             "url": "https://github.com/phalcon/cphalcon",
-            "stars": 10815,
+            "stars": 10816,
             "stable": {
                 "tag": "v5.24.1",
                 "version": "5.24.1",
@@ -18,7 +18,7 @@
         {
             "id": "phalcon/phalcon",
             "url": "https://github.com/phalcon/phalcon",
-            "stars": 258,
+            "stars": 259,
             "stable": {
                 "tag": "v6.0.0",
                 "version": "6.0.0",
@@ -57,14 +57,14 @@
             "url": "https://github.com/phalcon/vokuro",
             "stars": 366,
             "stable": {
-                "tag": "v5.0.4",
-                "version": "5.0.4",
-                "date": "2026-07-15"
+                "tag": "v5.0.5",
+                "version": "5.0.5",
+                "date": "2026-11-29"
             },
             "latest": {
-                "tag": "v5.0.4",
-                "version": "5.0.4",
-                "date": "2026-07-15"
+                "tag": "v5.0.5",
+                "version": "5.0.5",
+                "date": "2026-11-29"
             }
         },
         {
@@ -130,8 +130,16 @@
             "id": "phalcon/vokuro-adr",
             "url": "https://github.com/phalcon/vokuro-adr",
             "stars": 0,
-            "stable": null,
-            "latest": null
+            "stable": {
+                "tag": "v1.0.0",
+                "version": "1.0.0",
+                "date": "2026-11-29"
+            },
+            "latest": {
+                "tag": "v1.0.0",
+                "version": "1.0.0",
+                "date": "2026-11-29"
+            }
         },
         {
             "id": "phalcon/invo",
