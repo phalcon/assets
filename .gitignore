@@ -3,3 +3,9 @@
 /.astro
 /**/*.DS_Store
 /.cache
+/.tmp
+/docs-kit/node_modules
+/docs-kit-fixture/docs/node_modules
+/docs-kit-fixture/docs/dist
+/docs-kit-fixture/docs/.astro
+/docs-kit-fixture/docs/.nimbus
