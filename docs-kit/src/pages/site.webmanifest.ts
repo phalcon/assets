@@ -5,7 +5,7 @@
 // it is a web site, not an app. The colors come from the design tokens, as the
 // browser bar color of the head (astro.config.ts).
 import { resolveToken } from "../lib/design-checks.mjs";
-import { SITE_DESCRIPTION, SITE_TITLE } from "../lib/site.mjs";
+import * as values from "@site/lib/site.mjs";
 import tokens from "../styles/tokens.css?raw";
 
 export const prerender = true;
@@ -13,9 +13,9 @@ export const prerender = true;
 export function GET() {
   const color = resolveToken(tokens, "--ph-dark-bg");
   const manifest = {
-    name: SITE_TITLE,
-    short_name: "Crest",
-    description: SITE_DESCRIPTION,
+    name: values.SITE_TITLE,
+    short_name: values.SITE_SHORT_NAME,
+    description: values.SITE_DESCRIPTION,
     start_url: "/",
     display: "browser",
     background_color: color,

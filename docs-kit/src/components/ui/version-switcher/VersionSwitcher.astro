@@ -10,7 +10,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../collapsible";
 import { cn } from "@/lib/cn";
-import { STABLE_VERSION, versionTag } from "@/lib/site.mjs";
+import * as values from "@site/lib/site.mjs";
+import { stableVersion, versionTag } from "@/lib/versions.mjs";
 
 interface Props {
   collection?: string;
@@ -72,10 +73,10 @@ if (versions && versions.all.length >= 2) {
       (v === currentPageVersion || landingByVersion.get(v) != null),
     )
     .map((v) => {
-      const isCurrent = v === STABLE_VERSION;
+      const isCurrent = v === stableVersion(values);
       const isActive = v === currentPageVersion;
       const isDeprecated = versions.deprecated.includes(v);
-      const tag = versionTag(v);
+      const tag = versionTag(v, values);
 
       let href: string;
       const altHref = alternateByVersion.get(v);
