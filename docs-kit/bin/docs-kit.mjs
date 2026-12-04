@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+/**
+ * The command of the docs kit. It runs in the folder of a site (docs/), the
+ * folder that has src/lib/site.mjs.
+ *
+ *   docs-kit astro build        # Astro of the kit, in the site
+ *   docs-kit nimbus check       # nimbus-docs of the kit, in the site
+ *   docs-kit register           # the generated files of the site
+ *   docs-kit changelog          # the changelog page of each version
+ *
+ * Astro and nimbus-docs are dependencies of the kit, not of the site: the
+ * command finds their programs from the kit. It puts the programs of the kit
+ * first on PATH, because nimbus starts `pagefind` by name.
+ */
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { changelogPages } from "../scripts/changelog.mjs";
+import { register } from "../scripts/register-versions.mjs";
+import { ensureSite, loadSite, SiteError } from "../scripts/site.mjs";
+
+const KIT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const KIT_PROGRAMS = join(KIT_ROOT, "node_modules", ".bin");
+
+/**
+ * The path of the program `binName` of the package `packageName`, as the kit
+ * resolves the package.
+ */
+function packageBin(packageName, binName) {
+  let folder = dirname(fileURLToPath(import.meta.resolve(packageName)));
+  while (!isPackageFolder(folder, packageName)) {
+    const parent = dirname(folder);
+    if (parent === folder) {
+      throw new Error(`docs-kit: the package ${packageName} has no package.json`);
+    }
+    folder = parent;
+  }
+
+  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin[binName];
+
+  return join(folder, bin);
+}
+
+function isPackageFolder(folder, packageName) {
+  const manifest = join(folder, "package.json");
+
+  return existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).name === packageName;
+}
+
+/** Runs a program of a kit dependency in the site. Returns its exit code. */
+function runTool(packageName, binName, args, siteRoot) {
+  const env = { ...process.env, PATH: `${KIT_PROGRAMS}:${process.env.PATH ?? ""}` };
+  const result = spawnSync(process.execPath, [packageBin(packageName, binName), ...args], { cwd: siteRoot, env, stdio: "inherit" });
+
+  return result.status ?? 1;
+}
+
+/** Writes the generated files. src/pages/ of a site has only generated files: it is written again from nothing. */
+async function registerSite(siteRoot) {
+  ensureSite(siteRoot);
+  rmSync(join(siteRoot, "src/pages"), { recursive: true, force: true });
+
+  for (const [path, text] of register(siteRoot)) {
+    mkdirSync(dirname(join(siteRoot, path)), { recursive: true });
+    writeFileSync(join(siteRoot, path), text, "utf8");
+  }
+
+  return 0;
+}
+
+/** Writes the changelog page of each version, from the files of the repository (the parent of the site). */
+async function changelogSite(siteRoot) {
+  const site = await loadSite(siteRoot);
+  const { CHANGELOG, SITE_TITLE } = site.values;
+  const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
+
+  for (const [version, page] of changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE })) {
+    writeFileSync(join(siteRoot, `src/content/docs-${version}/changelog.md`), page, "utf8");
+  }
+
+  return 0;
+}
+
+const COMMANDS = {
+  astro: {
+    help: "astro <args>      Astro of the kit (build, dev, check, preview)",
+    run: (siteRoot, args) => {
+      ensureSite(siteRoot);
+      return runTool("astro", "astro", args, siteRoot);
+    },
+  },
+  nimbus: {
+    help: "nimbus <args>     nimbus-docs of the kit (lint, check)",
+    run: (siteRoot, args) => {
+      ensureSite(siteRoot);
+      return runTool("@cloudflare/nimbus-docs", "nimbus-docs", args, siteRoot);
+    },
+  },
+  register: {
+    help: "register          write the generated files of the site",
+    run: (siteRoot) => registerSite(siteRoot),
+  },
+  changelog: {
+    help: "changelog         write the changelog page of each version",
+    run: (siteRoot) => changelogSite(siteRoot),
+  },
+};
+
+function usage() {
+  const lines = Object.values(COMMANDS).map((command) => `  ${command.help}`);
+  process.stderr.write(`Usage: docs-kit <command> [args]\n\nCommands:\n${lines.join("\n")}\n`);
+
+  return 2;
+}
+
+async function main([name, ...args]) {
+  const command = COMMANDS[name];
+  if (!command) {
+    return usage();
+  }
+
+  try {
+    return await command.run(process.cwd(), args);
+  } catch (error) {
+    if (error instanceof SiteError) {
+      process.stderr.write(`${error.message}\n`);
+      return 2;
+    }
+    throw error;
+  }
+}
+
+process.exitCode = await main(process.argv.slice(2));
