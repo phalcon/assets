@@ -6,18 +6,21 @@
  * scripts/check-og.mjs checks that every page has its card.
  */
 
-/** The text of the cards that is the same on each card. */
-export const KICKER = "Phalcon · Crest";
-export const PILLS = ["crest.phalcon.io"];
-export const TEXT = "The documentation of Phalcon Crest.";
-
-/** The site card: the content of the GitHub card of this repository (cards.json of phalcon/assets). */
-export const SITE_CARD = {
-  address: "github.com/phalcon/crest",
-  file: "og.png",
-  tagline: "the command line of Phalcon.",
-  title: "crest",
-};
+/**
+ * The site card (/og.png): the content of the GitHub card of the repository of
+ * the site (cards.json of phalcon/assets).
+ *
+ * @param {{ CARD: { tagline: string, title: string }, REPOSITORY: string }} values The values of the site.
+ * @returns {{ address: string, file: string, tagline: string, title: string }}
+ */
+export function siteCard(values) {
+  return {
+    address: values.REPOSITORY.replace(/^https?:\/\//, ""),
+    file: "og.png",
+    tagline: values.CARD.tagline,
+    title: values.CARD.title,
+  };
+}
 
 /**
  * The page id of Astro for a file of a version folder: the path with no
@@ -99,17 +102,18 @@ export function escapeHtml(text) {
  * @param {string} template The text of resources/og/card.html.
  * @param {{ address: string, tagline?: string, title: string }} card
  * @param {{ falcon: string, tokens: string }} design The tokens CSS and the falcon as a data URL.
+ * @param {{ kicker: string, pills: string[], text: string }} texts The texts of every card (CARD of the values).
  * @returns {string}
  */
-export function cardPage(template, card, { falcon, tokens }) {
+export function cardPage(template, card, { falcon, tokens }, texts) {
   return template
     .replace("{{tokens}}", () => tokens)
     .replace("{{falcon}}", () => falcon)
-    .replace("{{kicker}}", () => escapeHtml(KICKER))
+    .replace("{{kicker}}", () => escapeHtml(texts.kicker))
     .replace("{{name}}", () => escapeHtml(card.title).replace(/\\/g, "\\<wbr>"))
     .replace("{{tagline}}", () => escapeHtml(card.tagline ?? ""))
-    .replace("{{text}}", () => escapeHtml(TEXT))
-    .replace("{{pills}}", () => PILLS.map((pill) => `<span class="pill">${escapeHtml(pill)}</span>`).join(""))
+    .replace("{{text}}", () => escapeHtml(texts.text))
+    .replace("{{pills}}", () => texts.pills.map((pill) => `<span class="pill">${escapeHtml(pill)}</span>`).join(""))
     .replace("{{address}}", () => escapeHtml(card.address));
 }
 
@@ -121,9 +125,10 @@ export function cardPage(template, card, { falcon, tokens }) {
  * @param {{ slug: string, title: string, version: string }[]} pages The pages of every version.
  * @param {string[]} order The versions, the newest first.
  * @param {string} stable The stable version.
+ * @param {string} host The host of the site, for example `crest.phalcon.io`.
  * @returns {{ address: string, file: string, title: string }[]} In the order of the files.
  */
-export function pageCards(pages, order, stable) {
+export function pageCards(pages, order, stable, host) {
   const rank = (version) => (version === stable ? -1 : order.indexOf(version));
   const chosen = new Map();
 
@@ -137,7 +142,7 @@ export function pageCards(pages, order, stable) {
 
   return [...chosen.values()]
     .map(({ slug, title, version }) => ({
-      address: `crest.phalcon.io/${version === stable ? "latest" : version}/${slug}`,
+      address: `${host}/${version === stable ? "latest" : version}/${slug}`,
       file: `og/${slug}.png`,
       title,
     }))

@@ -1,17 +1,13 @@
 /**
  * Checks that every page of the build has its social card: each og:image and
  * twitter:image of each HTML page of dist/ is a file of dist/. Prints the count,
- * then each missing card, and exits with 1 when a card is missing. The deploy
+ * then each missing card, and fails when a card is missing. The docs
  * workflow runs it after "Render the social cards".
  *
- *   node scripts/check-og.mjs [dist]
+ *   docs-kit check-og
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
-
-/** The address of the site: an image there is a file of dist/. */
-export const SITE = "https://crest.phalcon.io";
 
 /**
  * The image addresses of a page (og:image, twitter:image) as paths of the site,
@@ -20,15 +16,16 @@ export const SITE = "https://crest.phalcon.io";
  * is left out.
  *
  * @param {string} html
+ * @param {string} site The address of the site (SITE_URL): an image there is a file of dist/.
  * @returns {string[]}
  */
-export function cardPaths(html) {
+export function cardPaths(html, site) {
   const paths = new Set();
 
   for (const [tag] of html.matchAll(/<meta\b[^>]*>/g)) {
     const image = /\b(?:property|name)="(?:og:image|twitter:image)"/.test(tag);
     const address = /\bcontent="([^"]*)"/.exec(tag)?.[1] ?? "";
-    const path = address.startsWith(`${SITE}/`) ? address.slice(SITE.length) : address;
+    const path = address.startsWith(`${site}/`) ? address.slice(site.length) : address;
 
     if (image && path.startsWith("/")) {
       paths.add(path.replace(/[?#].*$/, ""));
@@ -43,10 +40,11 @@ export function cardPaths(html) {
  *
  * @param {{ html: string, page: string }[]} pages
  * @param {(path: string) => boolean} exists
+ * @param {string} site The address of the site (SITE_URL).
  * @returns {{ page: string, path: string }[]}
  */
-export function missingCards(pages, exists) {
-  return pages.flatMap(({ html, page }) => cardPaths(html).filter((path) => !exists(path)).map((path) => ({ page, path })));
+export function missingCards(pages, exists, site) {
+  return pages.flatMap(({ html, page }) => cardPaths(html, site).filter((path) => !exists(path)).map((path) => ({ page, path })));
 }
 
 /**
@@ -57,20 +55,28 @@ export function missingCards(pages, exists) {
  *
  * @param {{ html: string, page: string }[]} pages
  * @param {(path: string) => boolean} exists
+ * @param {string} site The address of the site (SITE_URL).
  * @returns {{ cards: number, missing: { page: string, path: string }[], ok: boolean }}
  */
-export function checkSummary(pages, exists) {
-  const cards = new Set(pages.flatMap(({ html }) => cardPaths(html))).size;
-  const missing = missingCards(pages, exists);
+export function checkSummary(pages, exists, site) {
+  const cards = new Set(pages.flatMap(({ html }) => cardPaths(html, site))).size;
+  const missing = missingCards(pages, exists, site);
 
   return { cards, missing, ok: cards > 0 && missing.length === 0 };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dist = process.argv[2] ?? "dist";
+/**
+ * Runs the check on dist/ of a site, and prints the result.
+ *
+ * @param {string} siteRoot - The folder of the site (docs/).
+ * @param {{ SITE_URL: string }} values - The values of the site.
+ * @returns {number} The exit code: 0 when the check passes.
+ */
+export function checkOg(siteRoot, values) {
+  const dist = join(siteRoot, "dist");
   const files = readdirSync(dist, { recursive: true }).filter((file) => file.endsWith(".html"));
   const pages = files.map((file) => ({ html: readFileSync(join(dist, file), "utf8"), page: relative(dist, join(dist, file)) }));
-  const { cards, missing, ok } = checkSummary(pages, (path) => existsSync(join(dist, decodeURIComponent(path))));
+  const { cards, missing, ok } = checkSummary(pages, (path) => existsSync(join(dist, decodeURIComponent(path))), values.SITE_URL);
 
   console.log(`pages ${pages.length}, cards ${cards}, missing ${missing.length}`);
 
@@ -82,5 +88,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log(`missing ${path} (${page})`);
   }
 
-  process.exitCode = ok ? 0 : 1;
+  return ok ? 0 : 1;
 }

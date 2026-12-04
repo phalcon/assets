@@ -108,6 +108,66 @@ const COMMANDS = {
     help: "changelog         write the changelog page of each version",
     run: (siteRoot) => changelogSite(siteRoot),
   },
+  "new-version": {
+    help: "new-version <from> <to>   copy the pages and the sidebar of a version",
+    run: async (siteRoot, [from, to]) => {
+      ensureSite(siteRoot);
+      if (!from || !to) {
+        throw new SiteError("docs-kit: new-version needs two versions, for example: docs-kit new-version 6.0 6.1");
+      }
+      const { newVersion } = await import("../scripts/new-version.mjs");
+      try {
+        newVersion(siteRoot, from, to);
+      } catch (error) {
+        throw new SiteError(`docs-kit: ${error.message}`);
+      }
+      await registerSite(siteRoot);
+      console.log(`Version ${to} created from ${from}. Set PRERELEASES and STABLE_VERSIONS in src/lib/site.mjs.`);
+      return 0;
+    },
+  },
+  tools: {
+    help: "tools             get the live design tools of phalcon/assets",
+    run: async (siteRoot) => {
+      ensureSite(siteRoot);
+      const { getTools } = await import("../scripts/tools.mjs");
+      await getTools(siteRoot);
+      return 0;
+    },
+  },
+  tokens: {
+    help: "tokens [--from DIR]   get the live design files of phalcon/assets",
+    run: async (siteRoot, args) => {
+      ensureSite(siteRoot);
+      const { updateTokens } = await import("../scripts/update-tokens.mjs");
+      await updateTokens(siteRoot, { args });
+      return 0;
+    },
+  },
+  cards: {
+    help: "cards             render the social cards into dist/ (in the Puppeteer image)",
+    run: async (siteRoot) => {
+      const { renderCards } = await import("../scripts/render-og-cards.mjs");
+      console.log(`cards ${await renderCards(siteRoot)}`);
+      return 0;
+    },
+  },
+  "check-og": {
+    help: "check-og          check that every page of dist/ has its social card",
+    run: async (siteRoot) => {
+      const { values } = await loadSite(siteRoot, { generated: false });
+      const { checkOg } = await import("../scripts/check-og.mjs");
+      return checkOg(siteRoot, values);
+    },
+  },
+  "check-icons": {
+    help: "check-icons       check the icon tags, the icons and the manifest of dist/",
+    run: async (siteRoot) => {
+      const { values } = await loadSite(siteRoot, { generated: false });
+      const { checkIcons } = await import("../scripts/check-icons.mjs");
+      return checkIcons(siteRoot, values);
+    },
+  },
 };
 
 function usage() {

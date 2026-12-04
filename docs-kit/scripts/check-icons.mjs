@@ -3,17 +3,14 @@
  * the icon tags of the Phalcon sites and the browser bar color of the tokens,
  * dist/site.webmanifest has the fields of the docs, the icons are files of
  * dist/, and the old icon of the MkDocs site is gone. Prints the count, then
- * each problem, and exits with 1 when there is a problem. The deploy workflow
+ * each problem, and fails when there is a problem. The docs workflow
  * runs it after "Check the social cards".
  *
- *   node scripts/check-icons.mjs [dist]
+ *   docs-kit check-icons
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-
-import { resolveToken } from "../src/lib/design-checks.mjs";
-import { SITE_DESCRIPTION, SITE_TITLE } from "../src/lib/site.mjs";
 
 /** The icons of phalcon/assets: copies in public/, at the root of the site. */
 export const ICONS = ["favicon.ico", "favicon.svg", "apple-touch-icon.png", "android-chrome-192x192.png", "android-chrome-512x512.png"];
@@ -40,7 +37,7 @@ export function iconTags(html) {
 /**
  * The icon tags that every page must have, in this order: nimbus writes the
  * SVG icon (from public/favicon.svg), and the head option of astro.config.ts
- * the others (iconHead() in src/lib/site.mjs).
+ * the others (iconHead() in src/lib/head.mjs of the kit).
  *
  * @param {string | null} color the browser bar color (--ph-dark-bg), or null when the tokens have no value for it
  * @returns {string[]}
@@ -61,9 +58,10 @@ export function expectedTags(color) {
  *
  * @param {string} text the content of dist/site.webmanifest
  * @param {string | null} color the browser bar color (--ph-dark-bg), or null when the tokens have no value for it
+ * @param {{ SITE_TITLE: string, SITE_DESCRIPTION: string, SITE_SHORT_NAME: string }} values the values of the site
  * @returns {string[]}
  */
-export function manifestProblems(text, color) {
+export function manifestProblems(text, color, values) {
   let manifest;
 
   try {
@@ -73,9 +71,9 @@ export function manifestProblems(text, color) {
   }
 
   const fields = {
-    name: SITE_TITLE,
-    short_name: "Crest",
-    description: SITE_DESCRIPTION,
+    name: values.SITE_TITLE,
+    short_name: values.SITE_SHORT_NAME,
+    description: values.SITE_DESCRIPTION,
     start_url: "/",
     display: "browser",
     background_color: color,
@@ -97,15 +95,15 @@ export function manifestProblems(text, color) {
  * then the check read nothing, and must not pass in silence.
  *
  * @param {{ html: string, page: string }[]} pages
- * @param {{ color: string | null, exists: (file: string) => boolean, manifest: string | null }} site
+ * @param {{ color: string | null, exists: (file: string) => boolean, manifest: string | null, values: object }} site
  * @returns {{ pages: number, problems: string[], ok: boolean }}
  */
-export function checkSummary(pages, { color, exists, manifest }) {
+export function checkSummary(pages, { color, exists, manifest, values }) {
   const checked = pages.filter(({ html }) => !/<meta\b[^>]*http-equiv="refresh"/i.test(html));
   const want = expectedTags(color).join(" | ");
   const problems = [
     ...checked.filter(({ html }) => iconTags(html).join(" | ") !== want).map(({ page }) => `${page}: the icon tags are not the set of the Phalcon sites`),
-    ...(manifest === null ? ["dist/site.webmanifest is missing"] : manifestProblems(manifest, color)),
+    ...(manifest === null ? ["dist/site.webmanifest is missing"] : manifestProblems(manifest, color, values)),
     ...ICONS.filter((file) => !exists(file)).map((file) => `dist/${file} is missing`),
     ...(exists("assets/images/favicon.ico") ? ["dist/assets/images/favicon.ico is the old icon of the MkDocs site"] : []),
   ];
@@ -113,16 +111,26 @@ export function checkSummary(pages, { color, exists, manifest }) {
   return { pages: checked.length, problems, ok: checked.length > 0 && problems.length === 0 };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dist = process.argv[2] ?? "dist";
+/**
+ * Runs the check on dist/ of a site, and prints the result. The browser bar
+ * color comes from the tokens of the site, read with its live design tools.
+ *
+ * @param {string} siteRoot - The folder of the site (docs/).
+ * @param {object} values - The values of the site.
+ * @returns {Promise<number>} The exit code: 0 when the check passes.
+ */
+export async function checkIcons(siteRoot, values) {
+  const { resolveToken } = await import(pathToFileURL(join(siteRoot, "src/lib/design-checks.mjs")).href);
+  const dist = join(siteRoot, "dist");
   const read = (file) => (existsSync(join(dist, file)) ? readFileSync(join(dist, file), "utf8") : null);
   const files = readdirSync(dist, { recursive: true }).filter((file) => file.endsWith(".html"));
   const pages = files.map((file) => ({ html: readFileSync(join(dist, file), "utf8"), page: file }));
-  const color = resolveToken(readFileSync("src/styles/tokens.css", "utf8"), "--ph-dark-bg");
+  const color = resolveToken(readFileSync(join(siteRoot, "src/styles/tokens.css"), "utf8"), "--ph-dark-bg");
   const { pages: checked, problems, ok } = checkSummary(pages, {
     color,
     exists: (file) => existsSync(join(dist, file)),
     manifest: read("site.webmanifest"),
+    values,
   });
 
   console.log(`pages ${checked}, problems ${problems.length}`);
@@ -131,5 +139,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log(problem);
   }
 
-  process.exitCode = ok ? 0 : 1;
+  return ok ? 0 : 1;
 }

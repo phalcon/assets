@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SITE_DESCRIPTION, SITE_TITLE } from "../src/lib/site.mjs";
+/** The values of a site that the check reads. */
+const VALUES = { SITE_TITLE: "Phalcon Crest", SITE_DESCRIPTION: "The command line of Phalcon.", SITE_SHORT_NAME: "Crest" };
 import { checkSummary, ICONS, iconTags, manifestProblems } from "./check-icons.mjs";
 
 const COLOR = "#000001";
@@ -16,9 +17,9 @@ const TAGS = [
   `<meta name="theme-color" content="${COLOR}">`,
 ];
 const MANIFEST = JSON.stringify({
-  name: SITE_TITLE,
-  short_name: "Crest",
-  description: SITE_DESCRIPTION,
+  name: VALUES.SITE_TITLE,
+  short_name: VALUES.SITE_SHORT_NAME,
+  description: VALUES.SITE_DESCRIPTION,
   start_url: "/",
   display: "browser",
   background_color: COLOR,
@@ -28,7 +29,7 @@ const MANIFEST = JSON.stringify({
     { src: "/android-chrome-512x512.png", sizes: "512x512", type: "image/png" },
   ],
 });
-const site = (changes = {}) => ({ color: COLOR, exists: (file) => ICONS.includes(file), manifest: MANIFEST, ...changes });
+const site = (changes = {}) => ({ color: COLOR, exists: (file) => ICONS.includes(file), manifest: MANIFEST, values: VALUES, ...changes });
 
 test("iconTags gives the icon tags of a page in their order, each with its attributes sorted", () => {
   const html = head('<link href="/favicon.ico" sizes="32x32" rel="icon">', '<link rel="stylesheet" href="/a.css">', `<meta content="${COLOR}" name="theme-color">`);
@@ -61,11 +62,11 @@ test("checkSummary leaves out a redirect stub, and fails a build with no page to
 test("manifestProblems finds a wrong field, the wrong icons, and a file that is not JSON", () => {
   const manifest = JSON.stringify({ ...JSON.parse(MANIFEST), display: "standalone", icons: [] });
 
-  assert.deepEqual(manifestProblems(manifest, COLOR), [
+  assert.deepEqual(manifestProblems(manifest, COLOR, VALUES), [
     'display is "standalone", not "browser"',
     "the icons are none, not /android-chrome-192x192.png 192x192 image/png, /android-chrome-512x512.png 512x512 image/png",
   ]);
-  assert.deepEqual(manifestProblems("<html></html>", COLOR), ["the manifest is not JSON"]);
+  assert.deepEqual(manifestProblems("<html></html>", COLOR, VALUES), ["the manifest is not JSON"]);
 });
 
 test("checkSummary finds a missing manifest, a missing icon and the old icon of the MkDocs site", () => {

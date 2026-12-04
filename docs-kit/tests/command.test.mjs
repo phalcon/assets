@@ -1,27 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { workFolder } from "./support.mjs";
+
 const COMMAND = fileURLToPath(new URL("../bin/docs-kit.mjs", import.meta.url));
 const REGISTER_FIXTURE = fileURLToPath(new URL("../scripts/fixtures/register/", import.meta.url));
-// The work folder of the tests: .tmp/work/ of the assets repository (ignored by git).
-const WORK = fileURLToPath(new URL("../../.tmp/work/docs-kit-tests/", import.meta.url));
 
 /** Runs the command in `cwd`. */
 function run(args, cwd) {
   return spawnSync(process.execPath, [COMMAND, ...args], { cwd, encoding: "utf8" });
-}
-
-/** A new, empty work folder for one test. */
-function workFolder(name) {
-  const folder = join(WORK, name);
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
-
-  return folder;
 }
 
 test("the command stops with a message outside a site", () => {

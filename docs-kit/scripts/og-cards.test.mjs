@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardPage, pageCards, pageSlug, pageTitle } from "./og-cards.mjs";
+import { cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
+
+/** The card texts of a site (CARD of src/lib/site.mjs). */
+const CARD = {
+  kicker: "Phalcon · Crest",
+  pills: ["crest.phalcon.io"],
+  tagline: "the command line of Phalcon.",
+  text: "The documentation of Phalcon Crest.",
+  title: "crest",
+};
+
+test("the site card has the title and the tagline of the values, and the address of the repository", () => {
+  assert.deepEqual(siteCard({ CARD, REPOSITORY: "https://github.com/phalcon/crest" }), {
+    address: "github.com/phalcon/crest",
+    file: "og.png",
+    tagline: "the command line of Phalcon.",
+    title: "crest",
+  });
+});
 
 const ORDER = ["6.0", "5.22", "5.21", "3.4"];
 const page = (version, slug, title) => ({ slug, title, version });
@@ -22,7 +40,7 @@ test("pageTitle gives null for a page with no title", () => {
 test("pageCards takes the title and the address of the stable version, also when a newer version has the page", () => {
   const pages = [page("6.0", "di", "DI (6.0)"), page("5.22", "di", "Dependency Injection"), page("5.21", "di", "DI (5.21)")];
 
-  assert.deepEqual(pageCards(pages, ORDER, "5.22"), [
+  assert.deepEqual(pageCards(pages, ORDER, "5.22", "crest.phalcon.io"), [
     { address: "crest.phalcon.io/latest/di", file: "og/di.png", title: "Dependency Injection" },
   ]);
 });
@@ -30,7 +48,7 @@ test("pageCards takes the title and the address of the stable version, also when
 test("pageCards takes the newest version that has the page when the stable version does not", () => {
   const pages = [page("3.4", "volt", "Volt (3.4)"), page("6.0", "volt", "Volt (6.0)"), page("3.4", "old", "Old")];
 
-  assert.deepEqual(pageCards(pages, ORDER, "5.22"), [
+  assert.deepEqual(pageCards(pages, ORDER, "5.22", "crest.phalcon.io"), [
     { address: "crest.phalcon.io/3.4/old", file: "og/old.png", title: "Old" },
     { address: "crest.phalcon.io/6.0/volt", file: "og/volt.png", title: "Volt (6.0)" },
   ]);
@@ -39,7 +57,7 @@ test("pageCards takes the newest version that has the page when the stable versi
 test("pageCards gives one card for each page name, in the order of the files, also in a folder", () => {
   const pages = [page("5.22", "api/phalcon_acl", "Phalcon\\Acl"), page("5.21", "api/phalcon_acl", "Acl"), page("5.22", "acl", "ACL")];
 
-  assert.deepEqual(pageCards(pages, ORDER, "5.22").map((card) => card.file), ["og/acl.png", "og/api/phalcon_acl.png"]);
+  assert.deepEqual(pageCards(pages, ORDER, "5.22", "crest.phalcon.io").map((card) => card.file), ["og/acl.png", "og/api/phalcon_acl.png"]);
 });
 
 test("pageSlug gives the page id of Astro: the file with no extension, and a folder for its index", () => {
@@ -72,7 +90,7 @@ test("cardPage puts the fields into the template, with the characters of HTML es
   const card = { address: "crest.phalcon.io/latest/a", title: 'A & B <C> "D" Phalcon\\E' };
 
   assert.equal(
-    cardPage(template, card, { falcon: "F", tokens: "T" }),
+    cardPage(template, card, { falcon: "F", tokens: "T" }, CARD),
     'Phalcon · Crest|A &amp; B &lt;C&gt; &quot;D&quot; Phalcon\\<wbr>E||The documentation of Phalcon Crest.|'
       + '<span class="pill">crest.phalcon.io</span>|crest.phalcon.io/latest/a|T|F',
   );
