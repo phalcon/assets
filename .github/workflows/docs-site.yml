@@ -1,0 +1,154 @@
+name: Docs site
+
+# The build, the checks and the publish of a documentation site on the docs
+# kit (docs-kit/). A site calls it from its .github/workflows/docs.yml, pinned
+# to the commit of a kit tag with the tag in a comment (`# kit-vX.Y.Z`), the
+# same version as the kit in its docs/package.json. The triggers, the
+# permissions (contents: write, for the publish) and the concurrency are in the
+# caller.
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The folder of the site.
+        type: string
+        default: docs
+      deploy-branch:
+        description: The branch that Cloudflare Pages serves.
+        type: string
+        default: production
+      node-version:
+        description: The major version of Node. The update script of the team reads it in the caller.
+        type: number
+        required: true
+      publish:
+        description: Publish a run of the default branch. The fixture of the kit sets false.
+        type: boolean
+        default: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+
+    env:
+      DEPLOY_BRANCH: ${{ inputs.deploy-branch }}
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ inputs.working-directory }}/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Get the design tools
+        # src/lib/design-checks.mjs, src/lib/design-refresh.mjs and
+        # src/lib/stars.mjs are copies of phalcon/tools/ in phalcon/assets: the
+        # checks and the refresh of the design files, and the star count of the
+        # nav. A download that fails, a file that is not valid JavaScript, or a
+        # file that lacks an export of the committed copy keeps the committed
+        # copy. The design files and the tests that come next use the new tools.
+        run: pnpm exec docs-kit tools
+
+      - name: Get the design tokens
+        # The tokens, the code theme, common.css, footer.json,
+        # repositories.json and the icons of public/ are copies of the files in
+        # phalcon/assets. A failed download or a file with a problem keeps the
+        # committed copy, with a warning. Nothing is committed.
+        run: pnpm exec docs-kit tokens
+
+      - name: Test
+        # The generated files, then the checks of the site files and the tests of the site.
+        run: pnpm test
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Get the fan art
+        # The HTML comment at the top of every page. The committed
+        # src/fanart.html is empty on purpose: a failed download then renders
+        # nothing.
+        run: |
+          curl -fsSL -o src/fanart.html \
+            https://assets.phalcon.io/phalcon/fanart-fragment.html \
+            || echo "Download failed, no fan art is rendered"
+
+      - name: Get the sponsors
+        # The committed src/sponsors.json has an empty list on purpose: a
+        # failed download then renders no sponsors.
+        run: |
+          curl -fsSL -o src/sponsors.json \
+            https://assets.phalcon.io/phalcon/sponsors.json \
+            || echo "Download failed, no sponsors are rendered"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint the pages
+        # The link check reads the routes of the build (.nimbus/routes.json).
+        run: pnpm lint:docs
+
+      - name: Check the site
+        # nimbus-docs check: the dependencies, the configuration, the routes,
+        # the content layout, the authoring rules, the types and the package
+        # migrations. It reads the routes of the build. It fails only on an
+        # error.
+        run: pnpm exec docs-kit nimbus check
+
+      - name: Render the social cards
+        # dist/og.png and one card for each page name (dist/og/<slug>.png). The
+        # container mounts the folder of the site. Chrome keeps its profile in
+        # node_modules/.cache/og.
+        run: >-
+          docker run --rm --shm-size=2g -u "$(id -u):$(id -g)"
+          -e HOME=/docs/node_modules/.cache/og -e TMPDIR=/docs/node_modules/.cache/og
+          -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer
+          -v "$PWD:/docs" -w /docs ghcr.io/puppeteer/puppeteer:25.12.0
+          node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards
+
+      - name: Check the social cards
+        # Every og:image and twitter:image of every page is a file of dist/.
+        run: pnpm exec docs-kit check-og
+
+      - name: Check the icons
+        # Every page has the icon tags of the Phalcon sites, and dist/ has the
+        # manifest and the icons.
+        run: pnpm exec docs-kit check-icons
+
+      - name: Publish to the deploy branch
+        if: inputs.publish && github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        # One new orphan commit of dist/ for each run, pushed with --force: the
+        # history of the deploy branch does not grow, and the first run makes
+        # the branch. The work tree is outside the checkout. The author of the
+        # deploy commit is github-actions[bot]. dist/_redirects sends /latest
+        # to the stable version.
+        env:
+          DEPLOY: ${{ runner.temp }}/deploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --detach "$DEPLOY"
+          git -C "$DEPLOY" checkout --orphan "${DEPLOY_BRANCH}"
+          git -C "$DEPLOY" rm -rf --quiet .
+          rsync -a dist/ "$DEPLOY/"
+          touch "$DEPLOY/.nojekyll"
+          git -C "$DEPLOY" add -A
+          git -C "$DEPLOY" commit --quiet -m "Deployed ${GITHUB_SHA::7}"
+          git -C "$DEPLOY" push --force origin "HEAD:${DEPLOY_BRANCH}"

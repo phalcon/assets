@@ -1,0 +1,119 @@
+name: Docs kit
+
+# The checks of the docs kit (docs-kit/): its tests, the shared workflow on the
+# fixture site (docs-kit-fixture/), and the build of each site on the kit
+# (docs-kit/sites.json) with the kit of this commit, before a tag.
+on:
+  push:
+    paths:
+      - 'docs-kit/**'
+      - 'docs-kit-fixture/**'
+      - '.github/workflows/docs-site.yml'
+      - '.github/workflows/docs-kit.yml'
+  pull_request:
+    paths:
+      - 'docs-kit/**'
+      - 'docs-kit-fixture/**'
+      - '.github/workflows/docs-site.yml'
+      - '.github/workflows/docs-kit.yml'
+  workflow_dispatch:
+
+# Nothing here publishes: the fixture job calls the shared workflow with
+# publish: false.
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: docs-kit
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs-kit/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: docs-kit/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm test
+
+  fixture:
+    uses: ./.github/workflows/docs-site.yml
+    with:
+      working-directory: docs-kit-fixture/docs
+      node-version: 26
+      publish: false
+
+  list:
+    runs-on: ubuntu-latest
+
+    outputs:
+      sites: ${{ steps.list.outputs.sites }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the sites on the kit
+        id: list
+        run: echo "sites=$(jq -c '[.[].name]' docs-kit/sites.json)" >> "$GITHUB_OUTPUT"
+
+  sites:
+    needs: list
+    if: needs.list.outputs.sites != '[]'
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ${{ fromJSON(needs.list.outputs.sites) }}
+
+    defaults:
+      run:
+        working-directory: docs-kit
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs-kit/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: docs-kit/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and check the site on this kit
+        # The gate: the build and the checks of the site. The report: the
+        # compare with its build on the pinned kit, in the job summary.
+        run: node scripts/check-sites.mjs ${{ matrix.site }}
