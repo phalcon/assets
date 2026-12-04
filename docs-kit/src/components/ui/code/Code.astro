@@ -7,7 +7,7 @@
  */
 import { Code as AstroCode } from "astro:components";
 import { defaultCodeTransformers } from "@cloudflare/nimbus-docs";
-import codeTheme from "../../../styles/code-theme.json" with { type: "json" };
+import codeTheme from "@site/styles/code-theme.json" with { type: "json" };
 
 type Props = Parameters<typeof AstroCode>[0];
 const rawProps = Astro.props as Props;

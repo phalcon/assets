@@ -21,8 +21,8 @@ import { VersionSwitcher } from "./ui/version-switcher";
 import { config } from "virtual:nimbus/config";
 import * as values from "@site/lib/site.mjs";
 import { download, github, links, menus } from "../lib/site-nav.mjs";
-import { cphalconStars, formatStars } from "../lib/stars.mjs";
-import repositories from "../repositories.json?raw";
+import { cphalconStars, formatStars } from "@site/lib/stars.mjs";
+import repositories from "@site/repositories.json?raw";
 
 interface Props {
   /** Astro collection id for the current page, forwarded from DocsLayout. */

@@ -11,7 +11,7 @@ import { getIndexedTopLevel } from "@cloudflare/nimbus-docs";
 import { config } from "virtual:nimbus/config";
 import * as values from "@site/lib/site.mjs";
 import { indexedVersions, llmsVersions } from "../lib/versions.mjs";
-import { versions } from "../versions.generated.mjs";
+import { versions } from "@site/versions.generated.mjs";
 
 export const prerender = true;
 

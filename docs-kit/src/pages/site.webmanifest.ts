@@ -4,9 +4,9 @@
 // brand. A home screen icon opens the docs in the browser (display: browser):
 // it is a web site, not an app. The colors come from the design tokens, as the
 // browser bar color of the head (astro.config.ts).
-import { resolveToken } from "../lib/design-checks.mjs";
+import { resolveToken } from "@site/lib/design-checks.mjs";
 import * as values from "@site/lib/site.mjs";
-import tokens from "../styles/tokens.css?raw";
+import tokens from "@site/styles/tokens.css?raw";
 
 export const prerender = true;
 

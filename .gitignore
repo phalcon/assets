@@ -9,3 +9,8 @@
 /docs-kit-fixture/docs/dist
 /docs-kit-fixture/docs/.astro
 /docs-kit-fixture/docs/.nimbus
+/docs-kit-fixture/docs/src/components.ts
+/docs-kit-fixture/docs/src/content.config.ts
+/docs-kit-fixture/docs/src/versions.generated.mjs
+/docs-kit-fixture/docs/src/pages
+/docs-kit-fixture/docs/src/content/docs-*/changelog.md

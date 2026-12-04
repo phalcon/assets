@@ -1,0 +1,28 @@
+# The caller of the shared docs workflow, as a site has it. GitHub does not
+# run this file (it is not in .github/ of the repository root): the docs-kit
+# checks read its pin, and the README shows it as the example.
+name: Documentation
+
+on:
+  push:
+    branches:
+      - master
+    paths: ['docs/**', '.github/workflows/docs.yml', 'CHANGELOG.md']
+  pull_request:
+    paths: ['docs/**', '.github/workflows/docs.yml', 'CHANGELOG.md']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  site:
+    uses: phalcon/assets/.github/workflows/docs-site.yml@0000000000000000000000000000000000000000 # kit-v1.0.0
+    with:
+      node-version: 26

@@ -6,8 +6,8 @@
  * docs have no burger. The style is the style of the docs navigation.
  */
 import { download, github, links, menus } from "../lib/site-nav.mjs";
-import { cphalconStars, formatStars } from "../lib/stars.mjs";
-import repositories from "../repositories.json?raw";
+import { cphalconStars, formatStars } from "@site/lib/stars.mjs";
+import repositories from "@site/repositories.json?raw";
 
 const stars = formatStars(cphalconStars(repositories));
 const title = "px-3 pb-1 pt-4 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground/70";

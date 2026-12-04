@@ -1,0 +1,182 @@
+/**
+ * The Astro config of a Phalcon docs site. The site gives its settings, and
+ * makes the nimbus(...) call itself (`nimbus-docs check` reads it in the site
+ * file). The settings:
+ *
+ * - `root`: the folder of the site, `new URL("./", import.meta.url)`;
+ * - `values`: the module src/lib/site.mjs of the site;
+ * - `generated`: the module src/versions.generated.mjs (`docs-kit register`);
+ * - `tools`: the module src/lib/design-checks.mjs, the live copy of the design
+ *   tools of phalcon/assets in the site.
+ */
+
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "astro/config";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig as defineNimbusConfig } from "@cloudflare/nimbus-docs";
+import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
+import { googleAnalytics, iconHead } from "./src/lib/head.mjs";
+import { stableVersion } from "./src/lib/versions.mjs";
+
+/** The shared routes: the pattern and the file under src/pages/ of the kit. */
+const ROUTES = [
+  ["/404", "404.astro"],
+  ["/llms.txt", "llms.txt.ts"],
+  ["/robots.txt", "robots.txt.ts"],
+  ["/site.webmanifest", "site.webmanifest.ts"],
+  ["/[...slug]", "[...slug].astro"],
+  ["/[...slug]/index.md", "[...slug]/index.md.ts"],
+  ["/[...slug]/index.mdx", "[...slug]/index.mdx.ts"],
+  ["/[section]/llms.txt", "[section]/llms.txt.ts"],
+];
+
+/**
+ * The integration of the kit: the shared routes, and the aliases of the kit
+ * files: `@site/` is src/ of the site (its values and its live files), `@/`
+ * is src/ of the kit (the imports of the nimbus components).
+ */
+function kitIntegration(root) {
+  const siteSource = fileURLToPath(new URL("./src/", root));
+  const kitSource = fileURLToPath(new URL("./src/", import.meta.url));
+
+  return {
+    name: "phalcon-docs-kit",
+    hooks: {
+      "astro:config:setup": ({ injectRoute, updateConfig }) => {
+        for (const [pattern, file] of ROUTES) {
+          injectRoute({ pattern, entrypoint: new URL(`./src/pages/${file}`, import.meta.url), prerender: true });
+        }
+        updateConfig({
+          vite: {
+            resolve: {
+              alias: [
+                { find: /^@site\//, replacement: siteSource },
+                { find: /^@\//, replacement: kitSource },
+              ],
+            },
+            ssr: { noExternal: ["@phalcon/docs-kit"] },
+          },
+        });
+      },
+    },
+  };
+}
+
+/**
+ * Cloudflare Pages reads `_redirects` from the build root and serves real
+ * 301s from it at the edge. Written here rather than committed to public/
+ * so the stable version comes from the values and cannot go stale. First
+ * match wins, so the exact paths precede the wildcard. Bare `/latest` needs
+ * its own line, and `/latest/` too, or the wildcard sends it to
+ * `/<stable>/`, which is only a meta-refresh stub and costs an extra hop.
+ */
+function cloudflareRedirects(stable) {
+  return {
+    name: "cloudflare-redirects",
+    hooks: {
+      "astro:build:done": async ({ dir, logger }) => {
+        const body = [
+          `/          /${stable}/introduction  301`,
+          `/latest    /${stable}/introduction  301`,
+          `/latest/   /${stable}/introduction  301`,
+          `/latest/*  /${stable}/:splat        301`,
+        ].join("\n");
+
+        await writeFile(new URL("_redirects", dir), `${body}\n`, "utf8");
+        logger.info(`_redirects written, /latest -> /${stable}`);
+      },
+    },
+  };
+}
+
+/** The nimbus config of a site: the first argument of the nimbus(...) call of the site. */
+export function nimbusConfig({ root, values, generated, tools }) {
+  const tokens = readFileSync(new URL("./src/styles/tokens.css", root), "utf8");
+
+  return defineNimbusConfig({
+    site: values.SITE_URL,
+    title: values.SITE_TITLE,
+    description: values.SITE_DESCRIPTION,
+    locale: "en",
+    github: values.REPOSITORY,
+    socialImageAlt: values.SOCIAL_IMAGE_ALT,
+    // The icons of phalcon/assets (copies in public/; nimbus writes the SVG
+    // tag from public/favicon.svg), with the browser bar color of the tokens,
+    // and Google Analytics (an empty id disables it).
+    head: [...iconHead(tools.resolveToken(tokens, "--ph-dark-bg")), ...googleAnalytics(values.GOOGLE_ANALYTICS_ID)],
+    // Every published version is a `docs-<version>` collection listed in
+    // `others`. The primary `docs` collection stays empty; `current` is only
+    // the label for it. `deprecated` adds the deprecation banner, the sidebar
+    // badge and the Pagefind `status:deprecated` facet.
+    versions: {
+      current: "latest",
+      others: generated.versions,
+      deprecated: values.DEPRECATED,
+    },
+    // Each version route builds its own rail from src/sidebar/<version>.mjs.
+    // This global config is the newest version's navigation and serves
+    // nimbus's own helpers (breadcrumbs, llms.txt).
+    sidebar: {
+      items: generated.sidebars[generated.versions[0]],
+      scope: "full",
+      defaultCollapsed: true,
+    },
+  });
+}
+
+/** The nimbus options of every site: the second argument of the nimbus(...) call. */
+export const nimbusOptions = {
+  // nimbus finds the icon sets in the package.json of the site; the kit owns
+  // the dependency, so it names the set here.
+  icons: { include: { ph: ["*"] } },
+  // The two load-bearing authoring rules: frontmatter has to validate against
+  // the content schema, and broken internal links are 404s for the readers.
+  rules: {
+    "nimbus/frontmatter-shape": "error",
+    "nimbus/internal-link": "error",
+  },
+  // Wrap wide tables so they scroll instead of overflowing the page (styled
+  // by `.nb-table-scroll` in src/styles/prose.css).
+  markdown: {
+    hastPlugins: [tableScroll()],
+  },
+};
+
+/** The Astro config of a site, with the nimbus integration that the site makes. */
+export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
+  const stable = stableVersion(values);
+  const codeTheme = JSON.parse(readFileSync(new URL("./src/styles/code-theme.json", root), "utf8"));
+
+  return defineConfig({
+    output: "static",
+    // Slashless URLs. Pages still emit as `x/index.html` (the `directory`
+    // build format), but every URL the site hands out is slashless.
+    trailingSlash: "never",
+    // The primary collection holds no documentation: the root sends readers
+    // to the stable version. The root of each version goes to its
+    // introduction (src/versions.generated.mjs).
+    redirects: {
+      "/": `/${stable}/introduction`,
+      ...generated.redirects,
+    },
+    // Tailwind v4 via its Vite plugin.
+    vite: {
+      plugins: [tailwindcss()],
+    },
+    // Code blocks use the shared code theme of phalcon/assets (the live copy
+    // src/styles/code-theme.json of the site) in both modes.
+    markdown: {
+      shikiConfig: {
+        theme: codeTheme,
+      },
+    },
+    // Hover-prefetch link targets so full-page navigations feel instant.
+    prefetch: {
+      prefetchAll: true,
+      defaultStrategy: "hover",
+    },
+    integrations: [kitIntegration(root), cloudflareRedirects(stable), nimbusIntegration],
+  });
+}

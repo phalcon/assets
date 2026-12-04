@@ -1,9 +1,11 @@
 @import "tailwindcss";
-@import "./tokens.css";
+/* Tailwind does not scan node_modules: the kit names its own folder. */
+@source "../";
+@import "@site/styles/tokens.css";
 /* The shared nav and footer: src/styles/common.css, a copy of
    phalcon/css/common.css. In the layer components, the classes of the docs
    controls in the nav win over its resets. */
-@import "./common.css" layer(components);
+@import "@site/styles/common.css" layer(components);
 
 /* ============================================================
  * Nimbus Theme — THE file you edit to customize your site.
