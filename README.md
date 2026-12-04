@@ -67,6 +67,62 @@ The tools run in Docker:
 - Build and checks: `docker run --rm -v "$PWD:/app" -w /app node:26-alpine sh -c 'npm run build && npm run verify'`
 - Preview: `docker run --rm -p 4321:4321 -v "$PWD:/app" -w /app node:26-alpine npx astro preview --host 0.0.0.0`
 
+#### The docs kit
+
+`docs-kit/` is the package `@phalcon/docs-kit`: the shared base of the Phalcon documentation sites (Astro and nimbus-docs). It has the components, the layouts, the styles, the routes, the scripts and the `docs-kit` command. A site keeps its values, its pages and its sidebars, and pins a kit version. `docs-kit/README.md` is the guide for a site.
+
+**Two ways of updating in this repository.**
+
+- `public/` is live: assets.phalcon.io serves it, and a change is on all sites at once (their next build downloads it).
+- `docs-kit/` is pinned: a site gets a change of the kit only with a new kit version in its `docs/package.json`.
+- Nothing of `docs-kit/` or `docs-kit-fixture/` is published on assets.phalcon.io.
+
+**Local commands.** There are no tools on the host: `docs-kit/run` runs a command in the `phalcon-docs` image, and builds the image when it does not exist. It mounts the root of the repository at `/repo` and works in `docs-kit/`, or in the folder of `--in <path>`. The temp files and the pnpm store are in `.tmp/` (ignored by git).
+
+- Install: `docs-kit/run pnpm install`
+- Tests: `docs-kit/run pnpm test`
+- The fixture site (`docs-kit-fixture/`: a stable version, a pre-release and a deprecated version), with `docs-kit/run --in docs-kit-fixture/docs` before each command:
+  - after a kit change, `pnpm install --force` (the fixture has a copy of the kit);
+  - `pnpm build`, `pnpm test`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`, `pnpm typecheck`.
+- The sites on the kit (`docs-kit/sites.json`), built and checked with the kit of the work tree: `docs-kit/run node scripts/check-sites.mjs [name]`.
+- The compare of two builds: `docs-kit/run node scripts/compare-dist.mjs /repo/<dist> /repo/<dist>`.
+
+**CI.** `.github/workflows/docs-kit.yml` runs on a change of the kit, of the fixture or of the two docs workflows:
+
+- `kit`: the tests of the kit;
+- `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
+- `sites`: each site of `sites.json`, built with the kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge.
+
+**Update nimbus-docs.** The kit pins nimbus-docs to an exact version, because a nimbus update is code work. The update run of the team reports a new version as kit work. On a branch:
+
+1. Set the new version of `@cloudflare/nimbus-docs` in `docs-kit/package.json`, then `docs-kit/run pnpm install`.
+2. `docs-kit/run pnpm exec nimbus-docs migrate --dry-run` lists the reviews of the upgrade. Make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`.
+3. `docs-kit/run pnpm exec nimbus-docs migrate --yes` records the version in `docs-kit/nimbus.json`.
+4. `docs-kit/run pnpm exec nimbus-docs outdated` lists the registry components and the starter files that changed upstream; `docs-kit/run pnpm exec nimbus-docs diff <file>` shows one. Take the changes that the sites need.
+5. Run the tests, then the fixture: `docs-kit sync` (it copies the new `nimbus.json`), the build and the checks. Then `check-sites.mjs`. For a large change, compare the fixture build before and after with `compare-dist.mjs`.
+6. Write the kit changelog, then release (below).
+
+If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-kit-fixture/docs pnpm exec nimbus-docs migrate --dry-run`) and copy its `nimbus.json` to `docs-kit/`.
+
+**Release a kit version.**
+
+1. In the pull request, set the version in `docs-kit/package.json` and add a section to `docs-kit/CHANGELOG.md`.
+   - Major: a site must change a file that it writes by hand.
+   - Minor: a new feature.
+   - Patch: a fix.
+
+   Say so in the changelog when a file of `docs-kit/starter/shared/` changes.
+2. After the merge, tag the merge commit and push the tag:
+
+   ```bash
+   git tag kit-vX.Y.Z <merge commit>
+   git push origin kit-vX.Y.Z
+   ```
+
+   A wrong tag can be moved (`git tag -f`, then `git push -f origin kit-vX.Y.Z`) before the sites take it.
+
+**How the sites get a new kit version.** The update scripts of the team support the kit after a later change of phalcon/team. Then the next `update-all-projects` run changes the kit version of each site: `docs/package.json`, the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. Until then, change the two pins of a site by hand, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.
+
 #### Colors, fonts, the nav and the footer
 
 - To change a color, change `public/phalcon/css/tokens.css`. The PHP checks (`tests/tokens.php`) and the Node tests check the shared files; the other sites get them on their next CI run.
