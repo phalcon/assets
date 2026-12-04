@@ -9,6 +9,7 @@
  * For each site: a shallow clone in .tmp/sites/<name> of the assets
  * repository; a build on the pinned kit of the site (the baseline of the
  * report); then the kit of this work tree (a `file:` dependency) and the gate:
+ * its shared files (`docs-kit sync` of this kit), a new
  * install, build, `docs-kit test`, the nimbus lint, `nimbus check` and the
  * icon check. The social cards need the Puppeteer image: the fixture job of
  * the shared workflow checks them. Last, the report: the compare of the two
@@ -25,15 +26,38 @@ import { compareDist, report } from "./compare-dist.mjs";
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const WORK = join(KIT_ROOT, "../.tmp/sites");
 
-/** The gate: each step runs pnpm in the folder of the site, with the kit of this work tree. */
-const GATE = [
-  ["install with this kit", ["install", "--no-frozen-lockfile"]],
-  ["build", ["build"]],
-  ["docs-kit test", ["test"]],
-  ["nimbus lint", ["lint:docs"]],
-  ["nimbus check", ["exec", "docs-kit", "nimbus", "check"]],
-  ["check-icons", ["exec", "docs-kit", "check-icons"]],
-];
+/**
+ * The work folders and the steps of one site. The gate runs in the folder of
+ * the site, with the kit of this work tree: first the shared files of this kit
+ * (pnpm reads pnpm-workspace.yaml, the packages that it links into the site,
+ * only at install), and no install of the pinned kit (a changed setting makes
+ * pnpm ask to remove node_modules, which it cannot do with no terminal).
+ *
+ * @param {{ name: string, repository: string, folder: string }} site
+ * @param {string} [kitRoot] - The folder of the kit.
+ * @param {string} [work] - The folder of the clones.
+ * @returns {{ clone: string, docs: string, pinnedDist: string, gate: [string, string, string[]][] }}
+ */
+export function sitePlan(site, kitRoot = KIT_ROOT, work = WORK) {
+  const clone = join(work, site.name);
+
+  return {
+    clone,
+    docs: join(clone, site.folder),
+    // Outside the site: Tailwind scans the files of the site that git does not ignore.
+    pinnedDist: join(work, `${site.name}-dist-pinned`),
+    gate: [
+      ["sync with this kit", process.execPath, [join(kitRoot, "bin/docs-kit.mjs"), "sync"]],
+      ["remove the pinned install", "rm", ["-rf", "node_modules"]],
+      ["install with this kit", "pnpm", ["install", "--no-frozen-lockfile"]],
+      ["build", "pnpm", ["build"]],
+      ["docs-kit test", "pnpm", ["test"]],
+      ["nimbus lint", "pnpm", ["lint:docs"]],
+      ["nimbus check", "pnpm", ["exec", "docs-kit", "nimbus", "check"]],
+      ["check-icons", "pnpm", ["exec", "docs-kit", "check-icons"]],
+    ],
+  };
+}
 
 /** The options: --sites <file> and the names of the sites. */
 function parse(args) {
@@ -64,15 +88,15 @@ function step(label, command, args, cwd) {
  * @returns {{ name: string, failed: string | null, lines: string[] }}
  */
 function checkSite(site) {
-  const clone = join(WORK, site.name);
+  const { clone, docs, pinnedDist, gate } = sitePlan(site);
   rmSync(clone, { recursive: true, force: true });
+  rmSync(pinnedDist, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
 
   if (!step("clone", "git", ["clone", "--depth", "1", `https://github.com/${site.repository}.git`, clone], KIT_ROOT)) {
     return { name: site.name, failed: "clone", lines: [] };
   }
 
-  const docs = join(clone, site.folder);
   const manifestFile = join(docs, "package.json");
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
   if (!manifest.dependencies?.["@phalcon/docs-kit"]) {
@@ -82,20 +106,20 @@ function checkSite(site) {
   // The baseline of the report: the site as it is, on its pinned kit.
   const pinned = step("install with the pinned kit", "pnpm", ["install", "--frozen-lockfile"], docs) && step("build with the pinned kit", "pnpm", ["build"], docs);
   if (pinned) {
-    renameSync(join(docs, "dist"), join(docs, "dist-pinned"));
+    renameSync(join(docs, "dist"), pinnedDist);
   }
 
   manifest.dependencies["@phalcon/docs-kit"] = `file:${KIT_ROOT}`;
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
-  for (const [label, args] of GATE) {
-    if (!step(label, "pnpm", args, docs)) {
+  for (const [label, command, args] of gate) {
+    if (!step(label, command, args, docs)) {
       return { name: site.name, failed: label, lines: [] };
     }
   }
 
   const lines = pinned
-    ? report(join(docs, "dist-pinned"), join(docs, "dist"), compareDist(join(docs, "dist-pinned"), join(docs, "dist")))
+    ? report(pinnedDist, join(docs, "dist"), compareDist(pinnedDist, join(docs, "dist")))
     : ["no report: the build on the pinned kit failed"];
 
   return { name: site.name, failed: null, lines };
@@ -134,4 +158,6 @@ function main(args) {
   return results.every((result) => result.failed === null) ? 0 : 1;
 }
 
-process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

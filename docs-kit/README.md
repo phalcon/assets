@@ -109,13 +109,17 @@ port, `docs/serve --build` to build the image again). Stop it before a build: bo
 1. Copy `starter/new/` into `docs/` of the repository: `docs.yml` goes to `.github/workflows/`,
    the lines of `gitignore.txt` go into `.gitignore` of the repository root, and both files leave
    `docs/`.
-2. Replace each `TODO` (the values, the name and the port of `package.json`, the pages). Ports in
+2. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/`: the files that
+   `docs-kit sync` writes. They must be there before the first install: pnpm reads
+   `pnpm-workspace.yaml` (the packages that it links into the site) only at install.
+3. Replace each `TODO` (the values, the name and the port of `package.json`, the pages). Ports in
    use: 4321 (the documentation and the blog), 4322 (migrations), 4323 (crest), 4324 (cli-options-parser).
-3. Pin the caller to the commit of the kit tag: `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
-4. In `docs/`: `pnpm install`, `pnpm exec docs-kit sync`, `pnpm exec docs-kit tools`,
-   `pnpm exec docs-kit tokens` (the first copies of the live files), then `pnpm build` and `pnpm test`.
-5. Add the site to `docs-kit/sites.json` of phalcon/assets, so that each kit change builds it.
-6. Outside the repository: a Cloudflare Pages project on the `production` branch (no build
+4. Pin the caller to the commit of the kit tag (`git rev-parse kit-vX.Y.Z^{commit}` in
+   phalcon/assets): `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
+5. In `docs/`: `pnpm install`, `pnpm exec docs-kit tools`, `pnpm exec docs-kit tokens` (the first
+   copies of the live files), then `pnpm build` and `pnpm test`.
+6. Add the site to `docs-kit/sites.json` of phalcon/assets, so that each kit change builds it.
+7. Outside the repository: a Cloudflare Pages project on the `production` branch (no build
    command, the output folder is the root of the branch, no preview deployments), the domain, and a
    repository rule that lets the workflow push with `--force` to `production`.
 
@@ -134,10 +138,14 @@ For a site that is a copy of the crest or migrations site:
    other files today: the short name (`site.webmanifest.ts`, `check-icons.mjs`), the address and the
    repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image text
    (`astro.config.ts`), the card texts (`og-cards.mjs`).
-3. `package.json`: the scripts and the kit pin of `starter/new/package.json`, the name and the
-   port of the site. Delete `pnpm-lock.yaml`, then `pnpm install`.
-4. `pnpm exec docs-kit sync`. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
-5. `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`.
+3. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/` (the files that
+   `docs-kit sync` writes): they replace `astro.config.ts`, `tsconfig.json`,
+   `pnpm-workspace.yaml`, `nimbus.json` and `serve` of the copy. They must be there before the
+   install: pnpm reads `pnpm-workspace.yaml` only at install.
+4. `package.json`: the scripts and the kit pin of `starter/new/package.json`, the name and the
+   port of the site. Delete `node_modules/` and `pnpm-lock.yaml`, then `pnpm install`.
+5. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
+   `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`, pinned as for a new site.
 6. `pnpm build` and `pnpm test`, then compare the build with the build before the move:
    `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <old dist> dist`. Expected: the
    same files; the ids that Astro makes from a file path differ (hidden by the compare).

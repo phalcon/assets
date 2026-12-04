@@ -24,8 +24,10 @@ test("a failed download keeps the committed copies", async () => {
   const site = fixtureCopy("tokens-offline");
   const before = COPIES.map((file) => readFileSync(join(site, file)));
 
-  const results = await updateTokens(site, { source: "http://127.0.0.1:9", log: () => {} });
+  const lines = [];
+  const results = await updateTokens(site, { source: "http://127.0.0.1:9", log: (line) => lines.push(line) });
 
   assert.deepEqual(results.map((entry) => entry.result), COPIES.map(() => "kept"));
   assert.deepEqual(COPIES.map((file) => readFileSync(join(site, file))), before);
+  assert.equal(lines.filter((line) => line.startsWith("::warning title=Design tokens::")).length, COPIES.length, lines.join("\n"));
 });

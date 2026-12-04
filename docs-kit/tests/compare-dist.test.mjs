@@ -79,3 +79,15 @@ test("the report of a changed asset names it by its name, with no lines of text"
   assert.ok(lines.includes("  index.html"), lines.join("\n"));
   assert.ok(lines.includes("    - a</p>"), lines.join("\n"));
 });
+
+test("the report lines hide the scope ids, so that they show the change", () => {
+  const [baseline, candidate] = builds(
+    "compare-report-ids",
+    { "index.html": "<div data-astro-cid-aaaa1111><p>a</p></div>" },
+    { "index.html": "<div data-astro-cid-bbbb2222><p>b</p></div>" },
+  );
+
+  const lines = report(baseline, candidate, compareDist(baseline, candidate));
+
+  assert.deepEqual(lines.filter((line) => line.startsWith("    ")), ["    - a</p>", "    + b</p>"]);
+});

@@ -31,3 +31,21 @@ test("an unknown name is an error", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /unknown site: migrations/);
 });
+
+test("the gate writes the shared files of this kit and removes the pinned install before it installs this kit", async () => {
+  // pnpm reads pnpm-workspace.yaml (the packages it links into the site) only at install, and a changed
+  // setting makes it ask to remove node_modules, which it cannot do with no terminal.
+  const { sitePlan } = await import("../scripts/check-sites.mjs");
+  const labels = sitePlan({ name: "crest", repository: "phalcon/crest", folder: "docs" }).gate.map(([label]) => label);
+
+  assert.ok(labels.indexOf("sync with this kit") >= 0, labels.join(", "));
+  assert.ok(labels.indexOf("sync with this kit") < labels.indexOf("install with this kit"), labels.join(", "));
+  assert.ok(labels.indexOf("remove the pinned install") < labels.indexOf("install with this kit"), labels.join(", "));
+});
+
+test("the build on the pinned kit is kept outside the site, where Tailwind does not scan it", async () => {
+  const { sitePlan } = await import("../scripts/check-sites.mjs");
+  const plan = sitePlan({ name: "crest", repository: "phalcon/crest", folder: "docs" });
+
+  assert.ok(!plan.pinnedDist.startsWith(`${plan.clone}/`), plan.pinnedDist);
+});

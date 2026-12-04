@@ -98,7 +98,8 @@ test("the shared workflow publishes only a run of the default branch that is not
 
   assert.match(
     publish,
-    /\n {8}if: inputs\.publish && github\.event_name != 'pull_request' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)\n/,
+    // A scheduled run is always on the default branch, and its event has no repository (so no default_branch).
+    /\n {8}if: inputs\.publish && github\.event_name != 'pull_request' && \(github\.event_name == 'schedule' \|\| github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)\)\n/,
   );
   assert.match(workflow, /\n {6}DEPLOY_BRANCH: \$\{\{ inputs\.deploy-branch \}\}\n/);
   assert.ok(publish.includes("checkout --orphan"), "checkout --orphan");

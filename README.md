@@ -99,19 +99,23 @@ The tools run in Docker:
 2. `docs-kit/run pnpm exec nimbus-docs migrate --dry-run` lists the reviews of the upgrade. Make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`.
 3. `docs-kit/run pnpm exec nimbus-docs migrate --yes` records the version in `docs-kit/nimbus.json`.
 4. `docs-kit/run pnpm exec nimbus-docs outdated` lists the registry components and the starter files that changed upstream; `docs-kit/run pnpm exec nimbus-docs diff <file>` shows one. Take the changes that the sites need.
-5. Run the tests, then the fixture: `docs-kit sync` (it copies the new `nimbus.json`), the build and the checks. Then `check-sites.mjs`. For a large change, compare the fixture build before and after with `compare-dist.mjs`.
-6. Write the kit changelog, then release (below).
+5. Run the tests, then the fixture:
+   - `docs-kit/run --in docs-kit-fixture/docs pnpm install`: the fixture lock records the dependencies of the kit, and the fixture must build on the new nimbus;
+   - `docs-kit/run --in docs-kit-fixture/docs pnpm exec docs-kit sync` (it copies the new `nimbus.json`), the build and the checks.
+
+   Then `check-sites.mjs`. For a large change, compare the fixture build before and after with `compare-dist.mjs`.
+6. Commit the two lock files, `docs-kit/pnpm-lock.yaml` and `docs-kit-fixture/docs/pnpm-lock.yaml` (a kit test checks that both have the nimbus version of the kit). Write the kit changelog, then release (below).
 
 If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-kit-fixture/docs pnpm exec nimbus-docs migrate --dry-run`) and copy its `nimbus.json` to `docs-kit/`.
 
 **Release a kit version.**
 
-1. In the pull request, set the version in `docs-kit/package.json` and add a section to `docs-kit/CHANGELOG.md`.
-   - Major: a site must change a file that it writes by hand.
-   - Minor: a new feature.
-   - Patch: a fix.
+1. In the pull request:
+   - set the version in `docs-kit/package.json`;
+   - add a section to `docs-kit/CHANGELOG.md`, with the date of the release in place of `(unreleased)` when you know it;
+   - change the kit pin of a new site to the new tag: `docs-kit/starter/new/package.json` (`#kit-vX.Y.Z`) and the comment of `docs-kit/starter/new/docs.yml` (`# kit-vX.Y.Z`; its commit stays a `TODO`, a new site takes it from the tag).
 
-   Say so in the changelog when a file of `docs-kit/starter/shared/` changes.
+   The version: major when a site must change a file that it writes by hand, minor for a new feature, patch for a fix. Say so in the changelog when a file of `docs-kit/starter/shared/` changes.
 2. After the merge, tag the merge commit and push the tag:
 
    ```bash
@@ -120,6 +124,7 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    ```
 
    A wrong tag can be moved (`git tag -f`, then `git push -f origin kit-vX.Y.Z`) before the sites take it.
+3. The commit of the tag, for the caller pin of a site (`uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`): `git rev-parse kit-vX.Y.Z^{commit}`.
 
 **How the sites get a new kit version.** The update scripts of the team support the kit after a later change of phalcon/team. Then the next `update-all-projects` run changes the kit version of each site: `docs/package.json`, the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. Until then, change the two pins of a site by hand, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.
 
