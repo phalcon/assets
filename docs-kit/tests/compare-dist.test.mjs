@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { compareDist } from "../scripts/compare-dist.mjs";
+import { compareDist, report } from "../scripts/compare-dist.mjs";
 import { workFolder } from "./support.mjs";
 
 /** Two build folders with these files (path → text). */
@@ -64,4 +64,18 @@ test("a changed asset is listed by its name", () => {
   const [baseline, candidate] = builds("compare-asset", { "_astro/Header.AAAA1111.css": "x{}" }, { "_astro/Header.BBBB2222.css": "y{}" });
 
   assert.deepEqual(compareDist(baseline, candidate), { ...NONE, changed: ["_astro/Header.css"] });
+});
+
+test("the report of a changed asset names it by its name, with no lines of text", () => {
+  const [baseline, candidate] = builds(
+    "compare-asset-report",
+    { "_astro/Header.AAAA1111.css": "x{}", "index.html": "<p>a</p>" },
+    { "_astro/Header.BBBB2222.css": "y{}", "index.html": "<p>b</p>" },
+  );
+
+  const lines = report(baseline, candidate, compareDist(baseline, candidate));
+
+  assert.ok(lines.includes("  _astro/Header.css"), lines.join("\n"));
+  assert.ok(lines.includes("  index.html"), lines.join("\n"));
+  assert.ok(lines.includes("    - a</p>"), lines.join("\n"));
 });

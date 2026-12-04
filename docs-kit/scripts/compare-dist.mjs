@@ -14,7 +14,7 @@
  * It prints the three lists, and the first changed lines of each changed text
  * file. It is a report: the exit code is 0.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -97,7 +97,8 @@ export function report(baseline, candidate, result) {
 
   for (const key of result.changed) {
     lines.push(`  ${key}`);
-    if (TEXT.test(key) && !HASHED.test(key)) {
+    // A hashed asset is listed by its name without the hash: there is no file of that name to read.
+    if (TEXT.test(key) && existsSync(join(baseline, key)) && existsSync(join(candidate, key))) {
       const left = readFileSync(join(baseline, key), "utf8").split(/(?<=>)/);
       const right = readFileSync(join(candidate, key), "utf8").split(/(?<=>)/);
       const differ = left.map((part, index) => [part, right[index] ?? ""]).filter(([one, two]) => one !== two).slice(0, 5);

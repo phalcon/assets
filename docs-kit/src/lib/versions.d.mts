@@ -1,9 +1,13 @@
-/** The version values of src/lib/site.mjs of a site. */
+/**
+ * The version values of src/lib/site.mjs of a site. `PRERELEASES` is an
+ * object, not a record: TypeScript gives `export const PRERELEASES = {};` of
+ * a site with no pre-release the type `{}`, which has no index signature.
+ */
 export interface VersionValues {
   SITE_TITLE: string;
-  STABLE_VERSIONS: string[];
-  PRERELEASES: Record<string, string>;
-  DEPRECATED: string[];
+  STABLE_VERSIONS: readonly string[];
+  PRERELEASES: object;
+  DEPRECATED: readonly string[];
 }
 
 export function stableVersion(values: Pick<VersionValues, "STABLE_VERSIONS">): string;

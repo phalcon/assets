@@ -127,8 +127,9 @@ For a site that is a copy of the crest or migrations site:
    `src/layouts/`, `src/pages/` (all of it: the shared routes come from the kit, the version
    routes are generated), `src/styles/globals.css`, `src/styles/prose.css`, the kit modules of
    `src/lib/` (`cn.ts`, `site-nav.mjs`, `slashless-href.mjs`, `version-sidebar.mjs` and their
-   tests), `scripts/`, `resources/`, the generated files, and `src/lib/site.test.mjs` if it only
-   tests the functions that the kit now has.
+   tests), `scripts/`, `resources/`, the generated files, the tests of the live files
+   (`src/lib/tokens.test.mjs`, `src/lib/code-theme.test.mjs`: `docs-kit test` has these checks),
+   and `src/lib/site.test.mjs` if it only tests the functions that the kit now has.
 2. `src/lib/site.mjs`: keep the values only (the table above). Move the values that are in
    other files today: the short name (`site.webmanifest.ts`, `check-icons.mjs`), the address and the
    repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image text
