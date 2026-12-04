@@ -11,7 +11,7 @@
 # The container mounts the root of the assets repository at /repo. The
 # working folder is docs-kit/, or the folder of --in (a path from the root of
 # the repository). The temp files of Node and pnpm stay in .tmp/work/ of the
-# repository (ignored by git).
+# repository, and the pnpm store in .tmp/pnpm-store/ (both ignored by git).
 
 set -e
 
@@ -71,4 +71,5 @@ exec docker run --rm \
     -v "${REPO}":/repo \
     -w "/repo/${FOLDER}" \
     -e TMPDIR=/repo/.tmp/work \
+    -e npm_config_store_dir=/repo/.tmp/pnpm-store \
     "${IMAGE}" "$@"
