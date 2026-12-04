@@ -29,3 +29,14 @@ export function fixtureCopy(name) {
 
   return folder;
 }
+
+/**
+ * A copy of the fixture repository (the changelog, the caller workflow, the
+ * .gitignore and the site) in a new work folder. Returns the folder of the site.
+ */
+export function fixtureRepositoryCopy(name) {
+  const folder = workFolder(name);
+  cpSync(join(FIXTURE, ".."), folder, { recursive: true, filter: (source) => !SKIP.has(basename(source)) });
+
+  return join(folder, "docs");
+}

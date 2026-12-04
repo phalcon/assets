@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -75,6 +75,23 @@ test("a new file with every export of the copy replaces it", async () => {
 
     assert.deepEqual(result.changed, ["stars.mjs"]);
     assert.equal(read(site, "stars.mjs"), next);
+  } finally {
+    server.close();
+  }
+});
+
+test("a site with no copy of a tool takes the new file when it loads", async () => {
+  // A new site gets its first copies of the live tools with `docs-kit tools`.
+  const site = fixtureCopy("tools-first");
+  const text = read(site, "stars.mjs");
+  rmSync(join(site, "src/lib/stars.mjs"));
+  const { server, baseUrl } = await serve({ "stars.mjs": text });
+
+  try {
+    const result = await getTools(site, { baseUrl, log: () => {} });
+
+    assert.deepEqual(result.changed, ["stars.mjs"]);
+    assert.equal(read(site, "stars.mjs"), text);
   } finally {
     server.close();
   }

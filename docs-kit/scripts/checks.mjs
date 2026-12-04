@@ -1,0 +1,202 @@
+/**
+ * The checks of the files of a site (`docs-kit test`). Each check reads the
+ * files of the site, with the kit files where a rule joins the two: the live
+ * copies of phalcon/assets, the shared files, the workflow pin, the changelog
+ * pages and the git rules of the generated files. The design checks are the
+ * live tools of the site (src/lib/design-checks.mjs).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { changelogPages, releases } from "./changelog.mjs";
+import { loadSite } from "./site.mjs";
+import { syncFiles } from "./sync.mjs";
+import { usedBySite } from "./token-sources.mjs";
+
+const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+/** The specifier of a kit from a tag of phalcon/assets. */
+const TAG_PIN = /^github:phalcon\/assets#kit-v(\d+\.\d+\.\d+)&path:\/docs-kit$/;
+
+/** The declarations of the first rule with this exact selector at the start of a line. */
+function block(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  return new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+}
+
+/** The tokens of the site: defined for every source of the kit and the site, with the shape of a tokens file. */
+function tokenProblems(siteRoot, tools) {
+  const tokens = readFileSync(join(siteRoot, "src/styles/tokens.css"), "utf8");
+  const missing = tools.missingTokens(tokens, usedBySite(siteRoot, tools.usedTokens));
+  const empty = ["--ph-dark-bg", "--ph-light-bg", "--ph-dark-syntax-keyword"].filter((name) => tools.resolveToken(tokens, name) === null);
+
+  return [
+    ...missing.map((name) => `src/styles/tokens.css does not define ${name}, which a source uses`),
+    ...empty.map((name) => `src/styles/tokens.css has no value for ${name}`),
+    ...tools.tokensProblems(tokens, []).map((problem) => `src/styles/tokens.css: ${problem}`),
+  ];
+}
+
+/** The code theme of the site: a theme that the kit styles can use, with each role mapped in both modes. */
+function codeThemeCheck(siteRoot, kitRoot, tools) {
+  const globals = readFileSync(join(kitRoot, "src/styles/globals.css"), "utf8");
+  const theme = readFileSync(join(siteRoot, "src/styles/code-theme.json"), "utf8");
+  const roles = new Set([...theme.matchAll(/var\(--code-([a-z0-9-]+)\)/g)].map((match) => match[1]));
+  const unmapped = [[":root", "light"], ['[data-mode="dark"]', "dark"]].flatMap(([selector, mode]) => {
+    const declarations = block(globals, selector);
+
+    return [...roles]
+      .filter((role) => {
+        const token = role === "bg" ? `--ph-${mode}-code-bg` : `--ph-${mode}-syntax-${role}`;
+        return !new RegExp(`--code-${role}:\\s*var\\(${token}\\);`).test(declarations);
+      })
+      .map((role) => `globals.css of the kit does not map --code-${role} in ${selector}`);
+  });
+
+  return [...tools.codeThemeProblems(theme, tools.definedCodeRoles(globals)).map((problem) => `src/styles/code-theme.json: ${problem}`), ...unmapped];
+}
+
+/** The icon copies at the root of the site: icons that the site can use. */
+function iconProblems(siteRoot, tools) {
+  const icon = (file) => readFileSync(join(siteRoot, "public", file));
+  const problems = {
+    "favicon.ico": tools.icoProblems(icon("favicon.ico")),
+    "favicon.svg": tools.svgProblems(icon("favicon.svg")),
+    "apple-touch-icon.png": tools.pngProblems(icon("apple-touch-icon.png"), 180),
+    "android-chrome-192x192.png": tools.pngProblems(icon("android-chrome-192x192.png"), 192),
+    "android-chrome-512x512.png": tools.pngProblems(icon("android-chrome-512x512.png"), 512),
+  };
+
+  return Object.entries(problems).flatMap(([file, list]) => list.map((problem) => `public/${file}: ${problem}`));
+}
+
+/** The footer copy: no problem, and Built with Phalcon links to the page on phalcon.io. */
+function footerCheck(siteRoot, tools) {
+  const footer = readFileSync(join(siteRoot, "src/footer.json"), "utf8");
+  const builtWith = /["']Built with Phalcon["'], ["']?href["']?: ["']https:\/\/phalcon\.io\/built-with["']/.test(footer) && !/builtwith\.phalcon\.io/.test(footer);
+
+  return [
+    ...tools.footerProblems(footer).map((problem) => `src/footer.json: ${problem}`),
+    ...(builtWith ? [] : ["src/footer.json: Built with Phalcon does not link to https://phalcon.io/built-with"]),
+  ];
+}
+
+/** common.css of the site has a rule for every ph- class that the nav and the footer of the kit use. */
+function commonCssProblems(siteRoot, kitRoot) {
+  const css = readFileSync(join(siteRoot, "src/styles/common.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const used = ["src/components/Header.astro", "src/components/Footer.astro"]
+    .flatMap((file) => [...readFileSync(join(kitRoot, file), "utf8").matchAll(/class="([^"]*)"/g)])
+    .flatMap((match) => match[1].split(/\s+/))
+    .filter((name) => name.startsWith("ph-"));
+
+  return [...new Set(used)]
+    .filter((name) => !new RegExp(`\\.${name}(?![\\w-])`).test(css))
+    .map((name) => `src/styles/common.css has no rule for .${name}, which the nav or the footer uses`);
+}
+
+/** The shared files: the same as the kit has them. */
+function starterProblems(siteRoot, kitRoot) {
+  return [...syncFiles(kitRoot)]
+    .filter(([path, text]) => !existsSync(join(siteRoot, path)) || readFileSync(join(siteRoot, path), "utf8") !== text)
+    .map(([path]) => `${path} is not the file of the kit: run docs-kit sync`);
+}
+
+/** The workflow pin: the kit tag of the caller is the kit version of package.json. */
+function pinCheck(siteRoot) {
+  const manifest = JSON.parse(readFileSync(join(siteRoot, "package.json"), "utf8"));
+  const specifier = manifest.dependencies?.["@phalcon/docs-kit"] ?? "";
+  if (/^(?:file|link):/.test(specifier)) {
+    return { problems: [], notes: ["the workflow pin is not checked: the kit comes from a folder"] };
+  }
+
+  const version = TAG_PIN.exec(specifier)?.[1];
+  if (version === undefined) {
+    return { problems: [`package.json: the kit specifier "${specifier}" is not github:phalcon/assets#kit-vX.Y.Z&path:/docs-kit`], notes: [] };
+  }
+
+  const caller = join(siteRoot, "../.github/workflows/docs.yml");
+  if (!existsSync(caller)) {
+    return { problems: [".github/workflows/docs.yml of the repository does not exist"], notes: [] };
+  }
+
+  const pin = /uses:\s*phalcon\/assets\/\.github\/workflows\/docs-site\.yml@[0-9a-f]{40}\s+#\s*(kit-v\S+)/.exec(readFileSync(caller, "utf8"))?.[1];
+  if (pin !== `kit-v${version}`) {
+    return { problems: [`.github/workflows/docs.yml pins ${pin ?? "no kit tag with a commit"}, and package.json pins kit-v${version}`], notes: [] };
+  }
+
+  return { problems: [], notes: [] };
+}
+
+/** The last link of a sidebar tree: a sidebar can end with a group. */
+function lastLink(items) {
+  const item = items.at(-1);
+
+  return item && "items" in item ? lastLink(item.items) : item;
+}
+
+/** Each version ends its sidebar with its changelog page, and each release of the changelog files is on one page. */
+function changelogProblems(siteRoot, site) {
+  const { CHANGELOG, SITE_TITLE } = site.values;
+  const sidebarProblems = site.versions
+    .filter((version) => lastLink(site.sidebars[version] ?? [])?.link !== `/${version}/changelog`)
+    .map((version) => `${version}: the last link of the sidebar is not the changelog page (/${version}/changelog)`);
+  const missing = CHANGELOG.files.filter((file) => !existsSync(join(siteRoot, "..", file)));
+  if (missing.length > 0) {
+    return [...sidebarProblems, ...missing.map((file) => `${file} of the repository does not exist`)];
+  }
+
+  const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
+  const total = sources.reduce((count, source) => count + releases(source.text, source.file).length, 0);
+  const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE });
+  const shown = [...pages.values()].reduce((count, page) => count + [...page.matchAll(/^## /gm)].length, 0);
+
+  return shown === total ? sidebarProblems : [...sidebarProblems, `the changelog pages show ${shown} of the ${total} releases of the changelog files`];
+}
+
+/** The build and the dev server write the generated files first. */
+function packageScriptProblems(siteRoot) {
+  const { scripts = {} } = JSON.parse(readFileSync(join(siteRoot, "package.json"), "utf8"));
+
+  return ["build", "dev"]
+    .filter((name) => !String(scripts[name] ?? "").startsWith("docs-kit register && docs-kit changelog && "))
+    .map((name) => `package.json: the ${name} script does not start with "docs-kit register && docs-kit changelog && "`);
+}
+
+/** git ignores the install, the build and the generated files of the site (starter/new/gitignore.txt). */
+function gitignoreProblems(siteRoot, kitRoot) {
+  const wanted = readFileSync(join(kitRoot, "starter/new/gitignore.txt"), "utf8").split("\n").filter((line) => line !== "");
+  const file = join(siteRoot, "../.gitignore");
+  const lines = new Set(existsSync(file) ? readFileSync(file, "utf8").split("\n").map((line) => line.trim()) : []);
+
+  return wanted.filter((line) => !lines.has(line)).map((line) => `.gitignore of the repository has no line ${line}`);
+}
+
+/**
+ * @param {string} siteRoot - The folder of the site (docs/), after `docs-kit register`.
+ * @param {string} [kitRoot] - The folder of the kit.
+ * @returns {Promise<{ name: string, problems: string[], notes: string[] }[]>}
+ */
+export async function siteChecks(siteRoot, kitRoot = KIT_ROOT) {
+  const site = await loadSite(siteRoot);
+  const tool = (file) => import(pathToFileURL(join(siteRoot, "src/lib", file)).href);
+  const tools = await tool("design-checks.mjs");
+  const { cphalconStars } = await tool("stars.mjs");
+  const stars = cphalconStars(readFileSync(join(siteRoot, "src/repositories.json"), "utf8"));
+  const result = (name, problems, notes = []) => ({ name, problems, notes });
+
+  return [
+    result("tokens", tokenProblems(siteRoot, tools)),
+    result("code-theme", codeThemeCheck(siteRoot, kitRoot, tools)),
+    result("icons", iconProblems(siteRoot, tools)),
+    result("footer", footerCheck(siteRoot, tools)),
+    result("repositories", stars === null ? ["src/repositories.json has no star count for phalcon/cphalcon"] : []),
+    result("common-css", commonCssProblems(siteRoot, kitRoot)),
+    result("starter", starterProblems(siteRoot, kitRoot)),
+    { name: "pin", ...pinCheck(siteRoot) },
+    result("changelog", changelogProblems(siteRoot, site)),
+    result("package-scripts", packageScriptProblems(siteRoot)),
+    result("gitignore", gitignoreProblems(siteRoot, kitRoot)),
+  ];
+}

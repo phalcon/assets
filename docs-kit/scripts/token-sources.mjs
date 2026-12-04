@@ -13,7 +13,7 @@ const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const OUTSIDE = new Set(["src/styles/tokens.css"]);
 
 /** The generated files of a site, and its sidebars. Their link anchors (#add) are not colors. */
-const GENERATED = /^src\/(?:components\.ts|content\.config\.ts|versions\.generated\.mjs|sidebar\/|redirects\/|pages\/)/;
+const GENERATED = /^src\/(?:components\.ts|content\.config\.ts|versions\.generated\.mjs|sidebar\/|redirects\/|pages\/\d+\.\d+\/)/;
 
 /**
  * The source files of a folder that can use a token or type a color: the

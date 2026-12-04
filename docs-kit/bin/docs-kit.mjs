@@ -14,7 +14,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -158,6 +158,38 @@ const COMMANDS = {
       const { values } = await loadSite(siteRoot, { generated: false });
       const { checkOg } = await import("../scripts/check-og.mjs");
       return checkOg(siteRoot, values);
+    },
+  },
+  test: {
+    help: "test              check the files of the site, then run the tests of the site",
+    run: async (siteRoot) => {
+      const { siteChecks } = await import("../scripts/checks.mjs");
+      const checks = await siteChecks(siteRoot);
+      const problems = checks.flatMap((check) => check.problems.map((problem) => `${check.name}: ${problem}`));
+
+      for (const check of checks) {
+        check.notes.forEach((note) => console.log(`${check.name}: ${note}`));
+      }
+      problems.forEach((problem) => console.log(problem));
+      console.log(`checks ${checks.length}, problems ${problems.length}`);
+
+      // The tests of the site itself, if it has any.
+      const tests = readdirSync(join(siteRoot, "src"), { recursive: true })
+        .filter((file) => file.endsWith(".test.mjs"))
+        .map((file) => join("src", file));
+      const status = tests.length > 0 ? (spawnSync(process.execPath, ["--test", ...tests], { cwd: siteRoot, stdio: "inherit" }).status ?? 1) : 0;
+
+      return problems.length > 0 || status !== 0 ? 1 : 0;
+    },
+  },
+  sync: {
+    help: "sync              write the shared files of the kit into the site",
+    run: async (siteRoot) => {
+      ensureSite(siteRoot);
+      const { sync } = await import("../scripts/sync.mjs");
+      const changed = sync(siteRoot, KIT_ROOT);
+      console.log(changed.length > 0 ? `synced: ${changed.join(", ")}` : "synced: no change");
+      return 0;
     },
   },
   "check-icons": {

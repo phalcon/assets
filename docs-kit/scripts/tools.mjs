@@ -9,7 +9,7 @@
  *
  *   docs-kit tools
  */
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -48,7 +48,8 @@ export async function getTools(siteRoot, { baseUrl = TOOLS_URL, log = console.lo
     try {
       writeFileSync(next, await download(`${baseUrl}${file}`));
       const offered = new Set(await exportsOf(next));
-      const wanted = await exportsOf(copy);
+      // A new site has no copy yet: a new file that loads is enough.
+      const wanted = existsSync(copy) ? await exportsOf(copy) : [];
       if (!wanted.every((name) => offered.has(name))) {
         throw new Error("an export of the committed copy is missing");
       }

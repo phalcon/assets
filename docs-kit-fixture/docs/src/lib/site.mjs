@@ -25,12 +25,13 @@ export const SOCIAL_IMAGE_ALT = "Phalcon Kit Fixture documentation preview";
 /** A GA4 measurement id, or empty for no analytics. */
 export const GOOGLE_ANALYTICS_ID = "";
 
-/** The texts of the social cards. */
+/** The texts of the social cards; the title and the tagline are the ones of the site card (og.png). */
 export const CARD = {
   kicker: "Phalcon · Fixture",
   pills: ["fixture.example.invalid"],
   text: "The fixture of the Phalcon docs kit.",
   title: "fixture",
+  tagline: "the fixture of the docs kit.",
 };
 
 /** The stable releases, newest first. The first one is where `/` and `/latest/` lead. */
