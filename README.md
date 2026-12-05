@@ -126,9 +126,11 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    git push origin kit-vX.Y.Z
    ```
 
-   The tag push starts `.github/workflows/docs-kit-release.yml`. It checks that the tag is the version of `docs-kit/package.json`, packs the kit, and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`. Then it compares the file at the release address with the packed file, and installs a new site from that address. A failed run is a bad release.
+   The tag push starts `.github/workflows/docs-kit-release.yml`. Its `release` job checks that the tag is the version of `docs-kit/package.json`, packs the kit, and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`. Its `check` job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address. If the run fails:
 
-   A release cannot change (release immutability): fix a wrong release with a new patch version.
+   - in the `release` job, before the step `Make the release` (a wrong tag, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag again;
+   - in the `check` job, because of the network: run the failed job again;
+   - in the `check` job, because the file is not the packed file or a new site cannot install it: the release is bad. A release cannot change (release immutability): fix it with a new patch version.
 3. The commit of the tag, for the caller pin of a site (`uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`): `git rev-parse kit-vX.Y.Z^{commit}`.
 
 **How the sites get a new kit version.** The update scripts of the team support the kit after a later change of phalcon/team. Then the next `update-all-projects` run changes the kit version of each site: `docs/package.json` (the release address), the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. Until then, change the two pins of a site by hand, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.

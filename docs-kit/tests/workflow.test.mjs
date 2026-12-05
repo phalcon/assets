@@ -198,10 +198,22 @@ test("the release workflow gives the token only to the release step", () => {
   assert.ok(token > workflow.indexOf("- name: Make the release") && token < workflow.indexOf("- name: Compare the release file"));
 });
 
+test("the checks of the release file are a second job that only reads, so that a failed check can run again", () => {
+  const workflow = release();
+  const releaseJob = workflow.slice(workflow.indexOf("\n  release:\n"), workflow.indexOf("\n  check:\n"));
+  const check = workflow.slice(workflow.indexOf("\n  check:\n"));
+
+  assert.match(check, /^\n {2}check:\n(?: {4}#.*\n)* {4}needs: release\n/);
+  assert.match(check, /\n {4}permissions:\n {6}contents: read\n/);
+  assert.equal(workflow.match(/contents: write/g)?.length, 1, "only the release job can write");
+  assert.ok(["Pack the kit", "Compare the release file", "Install the kit from the release"].every((name) => check.includes(`- name: ${name}\n`)), "the check job packs the kit again, then compares and installs");
+  assert.ok(!releaseJob.includes("- name: Compare the release file") && !releaseJob.includes("- name: Install the kit from the release"), "no check in the release job");
+});
+
 test("the release workflow compares the file at the release address with the packed file", () => {
   const workflow = release();
   const compare = workflow.slice(workflow.indexOf("- name: Compare the release file"), workflow.indexOf("- name: Install the kit from the release"));
-  const download = compare.indexOf('curl -fsSL --retry 3 -o .tmp/release/download.tgz "https://github.com/phalcon/assets/releases/download/${TAG}/phalcon-docs-kit-${TAG#kit-v}.tgz"');
+  const download = compare.indexOf('curl -fsSL --retry 5 --retry-all-errors -o .tmp/release/download.tgz "https://github.com/phalcon/assets/releases/download/${TAG}/phalcon-docs-kit-${TAG#kit-v}.tgz"');
 
   assert.ok(download > 0, "the step downloads the file of the release address");
   assert.ok(compare.indexOf('cmp .tmp/release/download.tgz ".tmp/release/phalcon-docs-kit-${TAG#kit-v}.tgz"') > download, "the step compares the download with the packed file");

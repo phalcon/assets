@@ -6,7 +6,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ### Added
 
-- The release workflow, `.github/workflows/docs-kit-release.yml`. The push of a `kit-v*` tag starts it: it checks that the tag is the kit version, packs the kit (`pnpm pack`), and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of this changelog. Then it compares the file at the release address with the packed file, and installs a new site from that address. [#222](https://github.com/phalcon/assets/issues/222)
+- The release workflow, `.github/workflows/docs-kit-release.yml`. The push of a `kit-v*` tag starts it: it checks that the tag is the kit version, packs the kit (`pnpm pack`), and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of this changelog. Then a second job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address: a failed check can run again. [#222](https://github.com/phalcon/assets/issues/222)
 - `scripts/release-notes.mjs`: the notes of a kit version, from this changelog. [#222](https://github.com/phalcon/assets/issues/222)
 
 ### Changed
