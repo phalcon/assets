@@ -119,3 +119,39 @@ jobs:
         env:
           SITE: ${{ matrix.site }}
         run: node scripts/check-sites.mjs "$SITE"
+
+  install:
+    # A new site installs the kit as the sites do: from GitHub, with the pnpm
+    # of the starter. The CI of a site installs it from the lock into an empty
+    # store. The fixture and the sites jobs install the kit from its folder.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs-kit/starter/new/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: Install the kit of this commit in a new site
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          rm -rf .tmp/install
+          mkdir -p .tmp/install/site
+          sed "s|#kit-v[0-9.]*&|#${COMMIT}\&|" docs-kit/starter/new/package.json > .tmp/install/site/package.json
+          grep -q "github:phalcon/assets#${COMMIT}&path:/docs-kit" .tmp/install/site/package.json
+          cp docs-kit/starter/shared/pnpm-workspace.yaml .tmp/install/site/
+          cd .tmp/install/site
+          pnpm install --lockfile-only --store-dir ../store-lock
+          pnpm install --frozen-lockfile --store-dir ../store-empty
+          test -x node_modules/.bin/docs-kit

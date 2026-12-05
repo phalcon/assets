@@ -20,8 +20,8 @@
  * first. A file that cannot be read, or that has a problem, keeps its
  * committed copy, with a warning.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { usedBySite } from "./token-sources.mjs";
@@ -44,7 +44,7 @@ export async function updateTokens(siteRoot, { args = [], log = console.log, sou
   const used = usedBySite(siteRoot, checks.usedTokens);
   const roles = checks.definedCodeRoles(readFileSync(join(KIT_ROOT, "src/styles/globals.css"), "utf8"));
 
-  return refresh({
+  const options = {
     files: [
       {
         copy: site("src/styles/tokens.css"),
@@ -105,5 +105,10 @@ export async function updateTokens(siteRoot, { args = [], log = console.log, sou
     from: fromArgument(args),
     log,
     source,
-  });
+  };
+
+  // A new site has no src/styles/ and no public/ before its first copies.
+  options.files.forEach(({ copy }) => mkdirSync(dirname(copy), { recursive: true }));
+
+  return refresh(options);
 }

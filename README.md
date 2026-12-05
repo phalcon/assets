@@ -91,7 +91,8 @@ The tools run in Docker:
 
 - `kit`: the tests of the kit;
 - `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
-- `sites`: each site of `sites.json`, built with the kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge.
+- `sites`: each site of `sites.json`, built with the kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
+- `install`: a new site of the starter installs the kit of the commit from GitHub, with the pnpm of the starter: a new lock, then an install from the lock into an empty store, as the CI of a site does (the other jobs install the kit from its folder).
 
 **Update nimbus-docs.** The kit pins nimbus-docs to an exact version, because a nimbus update is code work. The update run of the team reports a new version as kit work. On a branch:
 
