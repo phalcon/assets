@@ -10,12 +10,14 @@ on:
       - 'docs-kit-fixture/**'
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
+      - '.github/workflows/docs-kit-release.yml'
   pull_request:
     paths:
       - 'docs-kit/**'
       - 'docs-kit-fixture/**'
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
+      - '.github/workflows/docs-kit-release.yml'
   workflow_dispatch:
 
 # Nothing here publishes: the fixture job calls the shared workflow with

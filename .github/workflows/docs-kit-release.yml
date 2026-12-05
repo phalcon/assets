@@ -1,0 +1,82 @@
+name: Docs kit release
+
+# The release of a kit version. The owner pushes the tag kit-vX.Y.Z on the
+# merge commit of the version. The workflow checks that the tag is the version
+# of docs-kit/package.json, packs the kit (pnpm pack) and makes the release
+# with the file and the notes of docs-kit/CHANGELOG.md. Then it compares the
+# file at the release address with the packed file, and installs a new site
+# from that address. A release cannot change (release immutability): fix a
+# wrong release with a new patch version.
+on:
+  push:
+    tags:
+      - 'kit-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: docs-kit/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "kit-v$(node -p 'require("./docs-kit/package.json").version')"
+
+      - name: Pack the kit
+        working-directory: docs-kit
+        run: pnpm pack --pack-destination ../.tmp/release
+
+      - name: Write the release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node docs-kit/scripts/release-notes.mjs "${TAG#kit-v}" > .tmp/release/notes.md
+
+      - name: Make the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" .tmp/release/phalcon-docs-kit-*.tgz --title "$TAG" --notes-file .tmp/release/notes.md
+
+      - name: Compare the release file
+        # The file at the release address must be the packed file. The release
+        # is public: no token.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          curl -fsSL --retry 3 -o .tmp/release/download.tgz "https://github.com/phalcon/assets/releases/download/${TAG}/phalcon-docs-kit-${TAG#kit-v}.tgz"
+          cmp .tmp/release/download.tgz ".tmp/release/phalcon-docs-kit-${TAG#kit-v}.tgz"
+
+      - name: Install the kit from the release
+        # A new site of the starter installs the kit from the release address:
+        # a new lock, then an install from the lock into an empty store.
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p .tmp/release/site
+          cp docs-kit/starter/new/package.json docs-kit/starter/shared/pnpm-workspace.yaml .tmp/release/site/
+          cd .tmp/release/site
+          grep -q "/releases/download/${TAG}/phalcon-docs-kit-" package.json
+          pnpm install --lockfile-only --store-dir ../store-lock
+          pnpm install --frozen-lockfile --store-dir ../store-empty
+          test -x node_modules/.bin/docs-kit
