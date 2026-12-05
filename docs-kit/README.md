@@ -3,11 +3,12 @@
 The shared base of the Phalcon documentation sites, on [Astro](https://astro.build) and
 [nimbus-docs](https://nimbus-docs.com): the components, the layouts, the styles, the shared
 routes, the scripts and the `docs-kit` command. A site keeps its values, its pages and its
-sidebars, and pins a kit version:
+sidebars, and pins a kit version: the kit file (`pnpm pack` of `docs-kit/`) on the release of the
+kit tag.
 
 ```json
 "dependencies": {
-  "@phalcon/docs-kit": "github:phalcon/assets#kit-v1.0.0&path:/docs-kit"
+  "@phalcon/docs-kit": "https://github.com/phalcon/assets/releases/download/kit-v2.0.0/phalcon-docs-kit-2.0.0.tgz"
 }
 ```
 
@@ -114,7 +115,9 @@ port, `docs/serve --build` to build the image again). Stop it before a build: bo
    `pnpm-workspace.yaml` (the packages that it links into the site) only at install.
 3. Replace each `TODO` (the values, the name and the port of `package.json`, the pages). Ports in
    use: 4321 (the documentation and the blog), 4322 (migrations), 4323 (crest), 4324 (cli-options-parser).
-4. Pin the caller to the commit of the kit tag (`git rev-parse kit-vX.Y.Z^{commit}` in
+4. The kit of `package.json` (from the starter) is the file of the release of a kit tag:
+   `https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz`.
+   Pin the caller to the commit of the same tag (`git rev-parse kit-vX.Y.Z^{commit}` in
    phalcon/assets): `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
 5. In `docs/`: `pnpm install`, `pnpm exec docs-kit tools`, `pnpm exec docs-kit tokens` (the first
    copies of the live files), then `pnpm build` and `pnpm test`.
