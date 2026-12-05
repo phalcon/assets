@@ -164,7 +164,7 @@ test("the install job builds and checks the fixture with the packed kit, from a 
   // The sites install the packed kit: a file that the files list leaves out must fail here (#222).
   const workflow = kit();
   const job = workflow.slice(workflow.indexOf("\n  install:\n"));
-  const order = ["pnpm pack --pack-destination ../.tmp/install/dist", "pnpm install --lockfile-only --store-dir ../../store-lock", "pnpm install --frozen-lockfile --store-dir ../../store-empty", "pnpm build", "pnpm test"].map((text) => job.indexOf(text));
+  const order = ["pnpm pack --pack-destination ../.tmp/install/dist", "pnpm install --lockfile-only --store-dir ../../store-lock", "pnpm install --frozen-lockfile --store-dir ../../store-empty", "pnpm build", "pnpm test", "pnpm typecheck", "pnpm lint:docs", "pnpm exec docs-kit nimbus check"].map((text) => job.indexOf(text));
 
   assert.match(job, /^\n {2}install:\n(?: {4}#.*\n)* {4}runs-on: ubuntu-latest\n/);
   assert.doesNotMatch(job, /\n\s+cache:/, "no store from a cache");
@@ -186,8 +186,28 @@ test("the release workflow checks the tag and writes the notes before the releas
   const steps = ["Check the tag", "Pack the kit", "Write the release notes", "Make the release", "Compare the release file", "Install the kit from the release"].map((name) => workflow.indexOf(`- name: ${name}\n`));
 
   assert.ok(steps.every((position, index) => position > 0 && (index === 0 || position > steps[index - 1])), steps.join(", "));
-  assert.ok(workflow.includes('test "$TAG" = "kit-v$(node -p \'require("./docs-kit/package.json").version\')"'), "the tag is the kit version");
   assert.ok(workflow.includes("node docs-kit/scripts/release-notes.mjs"), "the notes come from the changelog");
+});
+
+test("the release workflow checks the tag and the starter pin before the pack, with an error message", () => {
+  const workflow = release();
+  const check = workflow.slice(workflow.indexOf("- name: Check the tag"), workflow.indexOf("- name: Pack the kit"));
+  const version = check.indexOf(`version="$(node -p 'require("./docs-kit/package.json").version')"`);
+  const tag = check.indexOf('if [ "$TAG" != "kit-v${version}" ]; then');
+
+  assert.ok(version > 0 && tag > version, "the tag is the kit version");
+  assert.ok(check.indexOf('echo "::error::the tag must be kit-v${version}, the version of docs-kit/package.json"') > tag, "a wrong tag has a message");
+  assert.ok(check.includes('grep -qF "\\"https://github.com/phalcon/assets/releases/download/kit-v${version}/phalcon-docs-kit-${version}.tgz\\"" docs-kit/starter/new/package.json'), "the starter pins the release of the tag");
+});
+
+test("the release job makes the release from the tag with the packed file, and fails when the release can change", () => {
+  const workflow = release();
+  const make = workflow.slice(workflow.indexOf("- name: Make the release"), workflow.indexOf("\n  check:\n"));
+  const create = make.indexOf('gh release create "$TAG" ".tmp/release/phalcon-docs-kit-${TAG#kit-v}.tgz" --verify-tag --title "$TAG" --notes-file .tmp/release/notes.md');
+
+  assert.ok(create > 0, "the file of the compare, and a tag that exists");
+  assert.ok(make.indexOf('if [ "$(gh release view "$TAG" --json isImmutable --jq .isImmutable)" != true ]; then') > create, "the release cannot change");
+  assert.doesNotMatch(workflow, /phalcon-docs-kit-\*\.tgz/, "no file pattern");
 });
 
 test("the release workflow gives the token only to the release step", () => {
@@ -224,7 +244,7 @@ test("the release workflow installs the starter from the address of the release,
   const install = workflow.slice(workflow.indexOf("- name: Install the kit from the release"));
   const lock = install.indexOf("pnpm install --lockfile-only --store-dir ../store-lock");
 
-  assert.ok(install.includes('grep -q "/releases/download/${TAG}/phalcon-docs-kit-" package.json'), "the starter pins this release");
+  assert.doesNotMatch(install, /grep -q/, "the release job checks the starter pin, before the release");
   assert.ok(lock > 0 && lock < install.indexOf("pnpm install --frozen-lockfile --store-dir ../store-empty"));
   assert.match(install, /\n {10}test -x node_modules\/\.bin\/docs-kit\n/);
 });
