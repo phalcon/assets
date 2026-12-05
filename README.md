@@ -92,7 +92,7 @@ The tools run in Docker:
 - `kit`: the tests of the kit;
 - `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
 - `sites`: each site of `sites.json`, built with the packed kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
-- `install`: a copy of the fixture builds and checks with the packed kit of the commit (`pnpm pack`: the file of a release), from a new lock into an empty store, as the CI of a site does. A file that the `files` list of `docs-kit/package.json` leaves out fails here (the `kit` and `fixture` jobs use the kit folder).
+- `install`: a copy of the fixture builds, checks, type-checks and lints with the packed kit of the commit (`pnpm pack`: the file of a release), from a new lock into an empty store, as the CI of a site does. A file that the `files` list of `docs-kit/package.json` leaves out fails here (the `kit` and `fixture` jobs use the kit folder).
 
 `.github/workflows/docs-kit-release.yml` runs on the push of a `kit-v*` tag: see "Release a kit version".
 
@@ -119,16 +119,17 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    - change the kit pin of a new site to the new release: `docs-kit/starter/new/package.json` (`https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz`) and the comment of `docs-kit/starter/new/docs.yml` (`# kit-vX.Y.Z`; its commit stays a `TODO`, a new site takes it from the tag). A kit test checks both.
 
    The version: major when a site must change a file that it writes by hand, minor for a new feature, patch for a fix. Say so in the changelog when a file of `docs-kit/starter/shared/` changes.
-2. After the merge, tag the merge commit and push the tag:
+2. After the merge, when the CI of the merge commit is green, tag the merge commit and push the tag. Only an organization admin can create, move or delete a `kit-v*` tag (the tag ruleset `kit-tags`).
 
    ```bash
    git tag kit-vX.Y.Z <merge commit>
    git push origin kit-vX.Y.Z
    ```
 
-   The tag push starts `.github/workflows/docs-kit-release.yml`. Its `release` job checks that the tag is the version of `docs-kit/package.json`, packs the kit, and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`. Its `check` job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address. If the run fails:
+   The tag push starts `.github/workflows/docs-kit-release.yml`. Its `release` job checks that the tag is the version of `docs-kit/package.json` and that the starter pins the release of the tag. Then it packs the kit, makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`, and checks that the release cannot change. Its `check` job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address. If the run fails:
 
-   - in the `release` job, before the step `Make the release` (a wrong tag, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag again;
+   - in the `release` job, before the step `Make the release` (a wrong tag, a starter that pins another release, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag again;
+   - in the step `Make the release`, because the release can change (release immutability is off): delete the release and the tag, turn on release immutability, then tag again;
    - in the `check` job, because of the network: run the failed job again;
    - in the `check` job, because the file is not the packed file or a new site cannot install it: the release is bad. A release cannot change (release immutability): fix it with a new patch version.
 3. The commit of the tag, for the caller pin of a site (`uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`): `git rev-parse kit-vX.Y.Z^{commit}`.

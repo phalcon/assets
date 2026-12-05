@@ -162,3 +162,6 @@ jobs:
           pnpm install --frozen-lockfile --store-dir ../../store-empty
           pnpm build
           pnpm test
+          pnpm typecheck
+          pnpm lint:docs
+          pnpm exec docs-kit nimbus check

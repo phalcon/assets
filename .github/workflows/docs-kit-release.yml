@@ -40,9 +40,20 @@ jobs:
           node-version: 26
 
       - name: Check the tag
+        # Before the release: the tag is the kit version, and a new site of the
+        # starter pins the release of the tag.
         env:
           TAG: ${{ github.ref_name }}
-        run: test "$TAG" = "kit-v$(node -p 'require("./docs-kit/package.json").version')"
+        run: |
+          version="$(node -p 'require("./docs-kit/package.json").version')"
+          if [ "$TAG" != "kit-v${version}" ]; then
+            echo "::error::the tag must be kit-v${version}, the version of docs-kit/package.json"
+            exit 1
+          fi
+          grep -qF "\"https://github.com/phalcon/assets/releases/download/kit-v${version}/phalcon-docs-kit-${version}.tgz\"" docs-kit/starter/new/package.json || {
+            echo "::error::docs-kit/starter/new/package.json does not pin the release of kit-v${version}"
+            exit 1
+          }
 
       - name: Pack the kit
         working-directory: docs-kit
@@ -57,7 +68,12 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" .tmp/release/phalcon-docs-kit-*.tgz --title "$TAG" --notes-file .tmp/release/notes.md
+        run: |
+          gh release create "$TAG" ".tmp/release/phalcon-docs-kit-${TAG#kit-v}.tgz" --verify-tag --title "$TAG" --notes-file .tmp/release/notes.md
+          if [ "$(gh release view "$TAG" --json isImmutable --jq .isImmutable)" != true ]; then
+            echo "::error::the release can change: turn on release immutability, delete the release and the tag, then tag again"
+            exit 1
+          fi
 
   check:
     # The checks of the release file. A pack of the same commit gives the same
@@ -106,7 +122,6 @@ jobs:
           mkdir -p .tmp/release/site
           cp docs-kit/starter/new/package.json docs-kit/starter/shared/pnpm-workspace.yaml .tmp/release/site/
           cd .tmp/release/site
-          grep -q "/releases/download/${TAG}/phalcon-docs-kit-" package.json
           pnpm install --lockfile-only --store-dir ../store-lock
           pnpm install --frozen-lockfile --store-dir ../store-empty
           test -x node_modules/.bin/docs-kit
