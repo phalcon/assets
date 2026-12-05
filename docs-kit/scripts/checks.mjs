@@ -16,8 +16,13 @@ import { usedBySite } from "./token-sources.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-/** The specifier of a kit from a tag of phalcon/assets. */
-const TAG_PIN = /^github:phalcon\/assets#kit-v(\d+\.\d+\.\d+)&path:\/docs-kit$/;
+/** The specifier of a kit from the release of a kit tag: the version of the file is the version of the tag. */
+const TAG_PIN = /^https:\/\/github\.com\/phalcon\/assets\/releases\/download\/kit-v(\d+\.\d+\.\d+)\/phalcon-docs-kit-\1\.tgz$/;
+
+/** The address of the kit file on the release of a kit version. */
+export function releaseAddress(version) {
+  return `https://github.com/phalcon/assets/releases/download/kit-v${version}/phalcon-docs-kit-${version}.tgz`;
+}
 
 /** The declarations of the first rule with this exact selector at the start of a line. */
 function block(css, selector) {
@@ -113,7 +118,7 @@ function pinCheck(siteRoot) {
 
   const version = TAG_PIN.exec(specifier)?.[1];
   if (version === undefined) {
-    return { problems: [`package.json: the kit specifier "${specifier}" is not github:phalcon/assets#kit-vX.Y.Z&path:/docs-kit`], notes: [] };
+    return { problems: [`package.json: the kit specifier "${specifier}" is not ${releaseAddress("X.Y.Z")}`], notes: [] };
   }
 
   const caller = join(siteRoot, "../.github/workflows/docs.yml");
