@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -48,4 +48,17 @@ test("the build on the pinned kit is kept outside the site, where Tailwind does 
   const plan = sitePlan({ name: "crest", repository: "phalcon/crest", folder: "docs" });
 
   assert.ok(!plan.pinnedDist.startsWith(`${plan.clone}/`), plan.pinnedDist);
+});
+
+test("packKit packs the files of the kit into one file", async () => {
+  const { packKit } = await import("../scripts/check-sites.mjs");
+  const folder = workFolder("check-sites-pack");
+  const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
+  const file = packKit(fileURLToPath(new URL("../", import.meta.url)), folder);
+  const names = spawnSync("tar", ["-tzf", file], { encoding: "utf8" }).stdout.split("\n");
+
+  assert.equal(file, join(folder, `phalcon-docs-kit-${version}.tgz`));
+  assert.ok(names.includes("package/bin/docs-kit.mjs"), "the program");
+  assert.ok(!names.some((name) => name.startsWith("package/tests/")), "no tests");
 });

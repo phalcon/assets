@@ -84,15 +84,17 @@ The tools run in Docker:
 - The fixture site (`docs-kit-fixture/`: a stable version, a pre-release and a deprecated version), with `docs-kit/run --in docs-kit-fixture/docs` before each command:
   - after a kit change, `pnpm install --force` (the fixture has a copy of the kit);
   - `pnpm build`, `pnpm test`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`, `pnpm typecheck`.
-- The sites on the kit (`docs-kit/sites.json`), built and checked with the kit of the work tree: `docs-kit/run node scripts/check-sites.mjs [name]`.
+- The sites on the kit (`docs-kit/sites.json`), built and checked with the packed kit of the work tree: `docs-kit/run node scripts/check-sites.mjs [name]`.
 - The compare of two builds: `docs-kit/run node scripts/compare-dist.mjs /repo/<dist> /repo/<dist>`.
 
-**CI.** `.github/workflows/docs-kit.yml` runs on a change of the kit, of the fixture or of the two docs workflows:
+**CI.** `.github/workflows/docs-kit.yml` runs on a change of the kit, of the fixture or of the three docs workflows:
 
 - `kit`: the tests of the kit;
 - `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
-- `sites`: each site of `sites.json`, built with the kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
-- `install`: a new site of the starter installs the kit of the commit from GitHub, with the pnpm of the starter: a new lock, then an install from the lock into an empty store, as the CI of a site does (the other jobs install the kit from its folder).
+- `sites`: each site of `sites.json`, built with the packed kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
+- `install`: a copy of the fixture builds and checks with the packed kit of the commit (`pnpm pack`: the file of a release), from a new lock into an empty store, as the CI of a site does. A file that the `files` list of `docs-kit/package.json` leaves out fails here (the `kit` and `fixture` jobs use the kit folder).
+
+`.github/workflows/docs-kit-release.yml` runs on the push of a `kit-v*` tag: see "Release a kit version".
 
 **Update nimbus-docs.** The kit pins nimbus-docs to an exact version, because a nimbus update is code work. The update run of the team reports a new version as kit work. On a branch:
 
@@ -114,7 +116,7 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
 1. In the pull request:
    - set the version in `docs-kit/package.json`;
    - add a section to `docs-kit/CHANGELOG.md`, with the date of the release in place of `(unreleased)` when you know it;
-   - change the kit pin of a new site to the new tag: `docs-kit/starter/new/package.json` (`#kit-vX.Y.Z`) and the comment of `docs-kit/starter/new/docs.yml` (`# kit-vX.Y.Z`; its commit stays a `TODO`, a new site takes it from the tag).
+   - change the kit pin of a new site to the new release: `docs-kit/starter/new/package.json` (`https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz`) and the comment of `docs-kit/starter/new/docs.yml` (`# kit-vX.Y.Z`; its commit stays a `TODO`, a new site takes it from the tag). A kit test checks both.
 
    The version: major when a site must change a file that it writes by hand, minor for a new feature, patch for a fix. Say so in the changelog when a file of `docs-kit/starter/shared/` changes.
 2. After the merge, tag the merge commit and push the tag:
@@ -124,10 +126,14 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    git push origin kit-vX.Y.Z
    ```
 
-   A wrong tag can be moved (`git tag -f`, then `git push -f origin kit-vX.Y.Z`) before the sites take it.
+   The tag push starts `.github/workflows/docs-kit-release.yml`. Its `release` job checks that the tag is the version of `docs-kit/package.json`, packs the kit, and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`. Its `check` job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address. If the run fails:
+
+   - in the `release` job, before the step `Make the release` (a wrong tag, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag again;
+   - in the `check` job, because of the network: run the failed job again;
+   - in the `check` job, because the file is not the packed file or a new site cannot install it: the release is bad. A release cannot change (release immutability): fix it with a new patch version.
 3. The commit of the tag, for the caller pin of a site (`uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`): `git rev-parse kit-vX.Y.Z^{commit}`.
 
-**How the sites get a new kit version.** The update scripts of the team support the kit after a later change of phalcon/team. Then the next `update-all-projects` run changes the kit version of each site: `docs/package.json`, the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. Until then, change the two pins of a site by hand, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.
+**How the sites get a new kit version.** The update scripts of the team support the kit after a later change of phalcon/team. Then the next `update-all-projects` run changes the kit version of each site: `docs/package.json` (the release address), the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. Until then, change the two pins of a site by hand, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.
 
 #### Colors, fonts, the nav and the footer
 

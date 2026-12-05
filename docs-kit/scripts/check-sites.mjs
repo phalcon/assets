@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Builds and checks each site on the kit (sites.json) with the kit of this work
- * tree, before a tag: a kit change that breaks a real site fails here, not in
+ * Builds and checks each site on the kit (sites.json) with the packed file of
+ * this kit, before a tag: a kit change that breaks a real site fails here, not in
  * the pull request of the site after the tag.
  *
  *   node scripts/check-sites.mjs [--sites <file>] [name...]
  *
  * For each site: a shallow clone in .tmp/sites/<name> of the assets
  * repository; a build on the pinned kit of the site (the baseline of the
- * report); then the kit of this work tree (a `file:` dependency) and the gate:
+ * report); then the packed file of this kit (pnpm pack, the file that a release
+ * has, as a `file:` dependency) and the gate:
  * its shared files (`docs-kit sync` of this kit), a new
  * install, build, `docs-kit test`, the nimbus lint, `nimbus check` and the
  * icon check. The social cards need the Puppeteer image: the fixture job of
@@ -76,6 +77,24 @@ function parse(args) {
   return options;
 }
 
+/**
+ * Packs the kit (pnpm pack: the files list of its package.json) into the folder.
+ *
+ * @param {string} kitRoot - The folder of the kit.
+ * @param {string} destination - The folder of the file.
+ * @returns {string} The path of the file.
+ */
+export function packKit(kitRoot, destination) {
+  const result = spawnSync("pnpm", ["pack", "--pack-destination", destination], { cwd: kitRoot, encoding: "utf8" });
+  if (result.status !== 0) {
+    throw new Error(`pnpm pack failed in ${kitRoot}: ${result.stderr || result.error}`);
+  }
+
+  const { version } = JSON.parse(readFileSync(join(kitRoot, "package.json"), "utf8"));
+
+  return join(destination, `phalcon-docs-kit-${version}.tgz`);
+}
+
 /** Runs one step. Returns true when it passes. */
 function step(label, command, args, cwd) {
   console.log(`== ${label}: ${command} ${args.join(" ")}`);
@@ -85,9 +104,10 @@ function step(label, command, args, cwd) {
 
 /**
  * @param {{ name: string, repository: string, folder: string }} site
+ * @param {string} kitFile - The packed kit (packKit).
  * @returns {{ name: string, failed: string | null, lines: string[] }}
  */
-function checkSite(site) {
+function checkSite(site, kitFile) {
   const { clone, docs, pinnedDist, gate } = sitePlan(site);
   rmSync(clone, { recursive: true, force: true });
   rmSync(pinnedDist, { recursive: true, force: true });
@@ -109,7 +129,7 @@ function checkSite(site) {
     renameSync(join(docs, "dist"), pinnedDist);
   }
 
-  manifest.dependencies["@phalcon/docs-kit"] = `file:${KIT_ROOT}`;
+  manifest.dependencies["@phalcon/docs-kit"] = `file:${kitFile}`;
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
   for (const [label, command, args] of gate) {
@@ -147,7 +167,8 @@ function main(args) {
     return 0;
   }
 
-  const results = chosen.map(checkSite);
+  const kitFile = packKit(KIT_ROOT, join(WORK, "kit"));
+  const results = chosen.map((site) => checkSite(site, kitFile));
   for (const result of results) {
     console.log(summary(result));
     if (process.env.GITHUB_STEP_SUMMARY) {

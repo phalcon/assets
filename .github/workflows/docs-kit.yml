@@ -10,12 +10,14 @@ on:
       - 'docs-kit-fixture/**'
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
+      - '.github/workflows/docs-kit-release.yml'
   pull_request:
     paths:
       - 'docs-kit/**'
       - 'docs-kit-fixture/**'
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
+      - '.github/workflows/docs-kit-release.yml'
   workflow_dispatch:
 
 # Nothing here publishes: the fixture job calls the shared workflow with
@@ -121,9 +123,10 @@ jobs:
         run: node scripts/check-sites.mjs "$SITE"
 
   install:
-    # A new site installs the kit as the sites do: from GitHub, with the pnpm
-    # of the starter. The CI of a site installs it from the lock into an empty
-    # store. The fixture and the sites jobs install the kit from its folder.
+    # The sites install the packed kit (pnpm pack: the files list of
+    # docs-kit/package.json). A copy of the fixture builds and checks with the
+    # packed kit of this commit, from a new lock into an empty store, as the CI
+    # of a site does: a file that the files list leaves out fails here.
     runs-on: ubuntu-latest
 
     steps:
@@ -142,16 +145,20 @@ jobs:
         with:
           node-version: 26
 
-      - name: Install the kit of this commit in a new site
-        env:
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Pack the kit of this commit
+        working-directory: docs-kit
+        run: pnpm pack --pack-destination ../.tmp/install/dist
+
+      - name: Build and check the fixture with the packed kit
         run: |
-          rm -rf .tmp/install
-          mkdir -p .tmp/install/site
-          sed "s|#kit-v[0-9.]*&|#${COMMIT}\&|" docs-kit/starter/new/package.json > .tmp/install/site/package.json
-          grep -q "github:phalcon/assets#${COMMIT}&path:/docs-kit" .tmp/install/site/package.json
-          cp docs-kit/starter/shared/pnpm-workspace.yaml .tmp/install/site/
-          cd .tmp/install/site
-          pnpm install --lockfile-only --store-dir ../store-lock
-          pnpm install --frozen-lockfile --store-dir ../store-empty
-          test -x node_modules/.bin/docs-kit
+          rm -rf .tmp/install/repository .tmp/install/store-lock .tmp/install/store-empty
+          cp -r docs-kit-fixture .tmp/install/repository
+          cd .tmp/install/repository/docs
+          rm -rf node_modules dist pnpm-lock.yaml
+          kit="$(ls ../../dist/phalcon-docs-kit-*.tgz)"
+          sed -i "s|\"file:../../docs-kit\"|\"file:${kit}\"|" package.json
+          grep -q '"file:../../dist/phalcon-docs-kit-' package.json
+          pnpm install --lockfile-only --store-dir ../../store-lock
+          pnpm install --frozen-lockfile --store-dir ../../store-empty
+          pnpm build
+          pnpm test

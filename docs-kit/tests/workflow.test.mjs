@@ -1,6 +1,7 @@
 // The rules of the shared docs workflow (.github/workflows/docs-site.yml), of
-// the kit workflow (.github/workflows/docs-kit.yml) and of the caller of a
-// site (starter/new/docs.yml). From the workflow tests of the crest docs site.
+// the kit workflow (.github/workflows/docs-kit.yml), of the release workflow
+// (.github/workflows/docs-kit-release.yml) and of the caller of a site
+// (starter/new/docs.yml). From the workflow tests of the crest docs site.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -8,6 +9,7 @@ import { test } from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const shared = () => read("../../.github/workflows/docs-site.yml");
 const kit = () => read("../../.github/workflows/docs-kit.yml");
+const release = () => read("../../.github/workflows/docs-kit-release.yml");
 const caller = () => read("../starter/new/docs.yml");
 
 test("the shared workflow is a reusable workflow with the inputs of a site", () => {
@@ -117,7 +119,7 @@ test("the deploy commit has the author github-actions[bot]", () => {
 });
 
 test("every action is pinned by a 40-character SHA with a version comment", () => {
-  for (const [name, text] of [["docs-site.yml", shared()], ["docs-kit.yml", kit()]]) {
+  for (const [name, text] of [["docs-site.yml", shared()], ["docs-kit.yml", kit()], ["docs-kit-release.yml", release()]]) {
     const uses = [...text.matchAll(/^\s*(?:- )?uses: (\S+)(.*)$/gm)].filter((match) => !match[1].startsWith("./"));
 
     assert.ok(uses.length > 0, `${name}: no action`);
@@ -128,9 +130,9 @@ test("every action is pinned by a 40-character SHA with a version comment", () =
   }
 });
 
-test("the kit workflow runs for a change of the kit, of the fixture or of the two workflows, and by hand", () => {
+test("the kit workflow runs for a change of the kit, of the fixture or of the three workflows, and by hand", () => {
   const workflow = kit();
-  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n";
+  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n      - '.github/workflows/docs-kit-release.yml'\n";
 
   assert.ok(workflow.includes(`\n  push:\n${paths}`), "push");
   assert.ok(workflow.includes(`\n  pull_request:\n${paths}`), "pull_request");
@@ -158,21 +160,73 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
   assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
 });
 
-test("the install job installs the kit of the commit from GitHub in a new site, from a new lock into an empty store", () => {
-  // The sites install the kit from GitHub, and their CI installs it from the lock into an empty store: with pnpm 10,
-  // that install got the whole repository and no docs-kit program (#220). The other jobs install the kit from its folder.
+test("the install job builds and checks the fixture with the packed kit, from a new lock into an empty store", () => {
+  // The sites install the packed kit: a file that the files list leaves out must fail here (#222).
   const workflow = kit();
   const job = workflow.slice(workflow.indexOf("\n  install:\n"));
-  const lock = job.indexOf("pnpm install --lockfile-only --store-dir ../store-lock");
-  const install = job.indexOf("pnpm install --frozen-lockfile --store-dir ../store-empty");
+  const order = ["pnpm pack --pack-destination ../.tmp/install/dist", "pnpm install --lockfile-only --store-dir ../../store-lock", "pnpm install --frozen-lockfile --store-dir ../../store-empty", "pnpm build", "pnpm test"].map((text) => job.indexOf(text));
 
   assert.match(job, /^\n {2}install:\n(?: {4}#.*\n)* {4}runs-on: ubuntu-latest\n/);
-  assert.match(job, /\n {10}package_json_file: docs-kit\/starter\/new\/package\.json\n/);
   assert.doesNotMatch(job, /\n\s+cache:/, "no store from a cache");
-  assert.match(job, /\n {10}COMMIT: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}\n/);
-  assert.ok(job.includes("github:phalcon/assets#${COMMIT}&path:/docs-kit"), "the kit of the commit");
-  assert.ok(lock > 0 && lock < install, "a new lock, then an install from it into an empty store");
-  assert.match(job, /\n {10}test -x node_modules\/\.bin\/docs-kit\n/);
+  assert.ok(job.includes("cp -r docs-kit-fixture .tmp/install/repository"), "a copy of the fixture repository");
+  assert.ok(job.includes('sed -i "s|\\"file:../../docs-kit\\"|\\"file:${kit}\\"|" package.json'), "the kit is the packed file");
+  assert.ok(order.every((position, index) => position > 0 && (index === 0 || position > order[index - 1])), order.join(", "));
+});
+
+test("the release workflow runs for a kit tag, and only its job can write", () => {
+  const workflow = release();
+
+  assert.match(workflow, /\non:\n {2}push:\n {4}tags:\n {6}- 'kit-v\*'\n/);
+  assert.match(workflow, /\npermissions:\n {2}contents: read\n/);
+  assert.match(workflow, /\n {4}permissions:\n {6}contents: write\n/);
+});
+
+test("the release workflow checks the tag and writes the notes before the release, then compares the release file and installs the release", () => {
+  const workflow = release();
+  const steps = ["Check the tag", "Pack the kit", "Write the release notes", "Make the release", "Compare the release file", "Install the kit from the release"].map((name) => workflow.indexOf(`- name: ${name}\n`));
+
+  assert.ok(steps.every((position, index) => position > 0 && (index === 0 || position > steps[index - 1])), steps.join(", "));
+  assert.ok(workflow.includes('test "$TAG" = "kit-v$(node -p \'require("./docs-kit/package.json").version\')"'), "the tag is the kit version");
+  assert.ok(workflow.includes("node docs-kit/scripts/release-notes.mjs"), "the notes come from the changelog");
+});
+
+test("the release workflow gives the token only to the release step", () => {
+  const workflow = release();
+  const token = workflow.indexOf("GH_TOKEN:");
+
+  assert.equal(workflow.match(/GH_TOKEN:/g)?.length, 1);
+  assert.ok(token > workflow.indexOf("- name: Make the release") && token < workflow.indexOf("- name: Compare the release file"));
+});
+
+test("the checks of the release file are a second job that only reads, so that a failed check can run again", () => {
+  const workflow = release();
+  const releaseJob = workflow.slice(workflow.indexOf("\n  release:\n"), workflow.indexOf("\n  check:\n"));
+  const check = workflow.slice(workflow.indexOf("\n  check:\n"));
+
+  assert.match(check, /^\n {2}check:\n(?: {4}#.*\n)* {4}needs: release\n/);
+  assert.match(check, /\n {4}permissions:\n {6}contents: read\n/);
+  assert.equal(workflow.match(/contents: write/g)?.length, 1, "only the release job can write");
+  assert.ok(["Pack the kit", "Compare the release file", "Install the kit from the release"].every((name) => check.includes(`- name: ${name}\n`)), "the check job packs the kit again, then compares and installs");
+  assert.ok(!releaseJob.includes("- name: Compare the release file") && !releaseJob.includes("- name: Install the kit from the release"), "no check in the release job");
+});
+
+test("the release workflow compares the file at the release address with the packed file", () => {
+  const workflow = release();
+  const compare = workflow.slice(workflow.indexOf("- name: Compare the release file"), workflow.indexOf("- name: Install the kit from the release"));
+  const download = compare.indexOf('curl -fsSL --retry 5 --retry-all-errors -o .tmp/release/download.tgz "https://github.com/phalcon/assets/releases/download/${TAG}/phalcon-docs-kit-${TAG#kit-v}.tgz"');
+
+  assert.ok(download > 0, "the step downloads the file of the release address");
+  assert.ok(compare.indexOf('cmp .tmp/release/download.tgz ".tmp/release/phalcon-docs-kit-${TAG#kit-v}.tgz"') > download, "the step compares the download with the packed file");
+});
+
+test("the release workflow installs the starter from the address of the release, from a new lock into an empty store", () => {
+  const workflow = release();
+  const install = workflow.slice(workflow.indexOf("- name: Install the kit from the release"));
+  const lock = install.indexOf("pnpm install --lockfile-only --store-dir ../store-lock");
+
+  assert.ok(install.includes('grep -q "/releases/download/${TAG}/phalcon-docs-kit-" package.json'), "the starter pins this release");
+  assert.ok(lock > 0 && lock < install.indexOf("pnpm install --frozen-lockfile --store-dir ../store-empty"));
+  assert.match(install, /\n {10}test -x node_modules\/\.bin\/docs-kit\n/);
 });
 
 test("the caller of a site runs for a change of docs/, of the workflow or of CHANGELOG.md, by hand, and once a week", () => {

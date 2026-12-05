@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { siteChecks } from "../scripts/checks.mjs";
+import { releaseAddress, siteChecks } from "../scripts/checks.mjs";
 import { fixtureRepositoryCopy } from "./support.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
@@ -18,6 +18,13 @@ function registeredSite(name) {
   assert.equal(result.status, 0, result.stderr);
 
   return site;
+}
+
+/** Writes the kit specifier into package.json of the site. */
+function setKit(site, specifier) {
+  const manifest = JSON.parse(readFileSync(join(site, "package.json"), "utf8"));
+  manifest.dependencies["@phalcon/docs-kit"] = specifier;
+  writeFileSync(join(site, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /** The problems of one check. */
@@ -55,9 +62,7 @@ test("the pin check skips a kit from a folder", async () => {
 
 test("a pin that does not match is a problem", async () => {
   const site = registeredSite("checks-pin");
-  const manifest = JSON.parse(readFileSync(join(site, "package.json"), "utf8"));
-  manifest.dependencies["@phalcon/docs-kit"] = "github:phalcon/assets#kit-v1.0.0&path:/docs-kit";
-  writeFileSync(join(site, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  setKit(site, "https://github.com/phalcon/assets/releases/download/kit-v1.0.0/phalcon-docs-kit-1.0.0.tgz");
   const caller = join(site, "../.github/workflows/docs.yml");
   writeFileSync(caller, readFileSync(caller, "utf8").replace("# kit-v1.0.0", "# kit-v0.9.0"));
 
@@ -66,6 +71,30 @@ test("a pin that does not match is a problem", async () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0], /kit-v0\.9\.0/);
   assert.match(problems[0], /kit-v1\.0\.0/);
+});
+
+test("a release address with the tag of the caller has no pin problem", async () => {
+  const site = registeredSite("checks-pin-release");
+  setKit(site, releaseAddress("1.0.0"));
+
+  assert.deepEqual(await problemsOf(site, "pin"), []);
+});
+
+test("the github: form of the kit is a problem that names the release address", async () => {
+  const site = registeredSite("checks-pin-github");
+  setKit(site, "github:phalcon/assets#kit-v1.0.0&path:/docs-kit");
+
+  const problems = await problemsOf(site, "pin");
+
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /releases\/download\/kit-vX\.Y\.Z\/phalcon-docs-kit-X\.Y\.Z\.tgz/);
+});
+
+test("a release address whose file is not the version of its tag is a problem", async () => {
+  const site = registeredSite("checks-pin-file");
+  setKit(site, "https://github.com/phalcon/assets/releases/download/kit-v1.0.0/phalcon-docs-kit-0.9.0.tgz");
+
+  assert.equal((await problemsOf(site, "pin")).length, 1);
 });
 
 test("a token used by the kit and missing in tokens.css is a problem", async () => {

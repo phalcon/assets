@@ -2,7 +2,19 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [1.1.0](https://github.com/phalcon/assets/releases/tag/kit-v1.1.0) (unreleased)
+## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (unreleased)
+
+### Added
+
+- The release workflow, `.github/workflows/docs-kit-release.yml`. The push of a `kit-v*` tag starts it: it checks that the tag is the kit version, packs the kit (`pnpm pack`), and makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of this changelog. Then a second job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address: a failed check can run again. [#222](https://github.com/phalcon/assets/issues/222)
+- `scripts/release-notes.mjs`: the notes of a kit version, from this changelog. [#222](https://github.com/phalcon/assets/issues/222)
+
+### Changed
+
+- A site installs the kit from the file of the release of the kit tag, not from the GitHub repository: `"@phalcon/docs-kit": "https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz"`. The file has only the files of the kit, and the lock of a site keeps its address and its hash. A site on the kit must change the kit in `docs/package.json` to this address, then run `pnpm install`. The `pin` check of `docs-kit test` accepts only this form, and the version of the file must be the version of the tag. [#222](https://github.com/phalcon/assets/issues/222)
+- The `install` job of the kit CI builds and checks a copy of the fixture with the packed kit of the commit, from a new lock into an empty store: a file that the `files` list leaves out fails the job. The `sites` job (`scripts/check-sites.mjs`) also installs the packed kit. [#222](https://github.com/phalcon/assets/issues/222)
+
+## [1.1.0](https://github.com/phalcon/assets/releases/tag/kit-v1.1.0) (2026-12-05)
 
 ### Added
 
