@@ -71,5 +71,5 @@ exec docker run --rm \
     -v "${REPO}":/repo \
     -w "/repo/${FOLDER}" \
     -e TMPDIR=/repo/.tmp/work \
-    -e npm_config_store_dir=/repo/.tmp/pnpm-store \
+    -e pnpm_config_store_dir=/repo/.tmp/pnpm-store \
     "${IMAGE}" "$@"

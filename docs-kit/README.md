@@ -142,8 +142,9 @@ For a site that is a copy of the crest or migrations site:
    `docs-kit sync` writes): they replace `astro.config.ts`, `tsconfig.json`,
    `pnpm-workspace.yaml`, `nimbus.json` and `serve` of the copy. They must be there before the
    install: pnpm reads `pnpm-workspace.yaml` only at install.
-4. `package.json`: the scripts and the kit pin of `starter/new/package.json`, the name and the
-   port of the site. Delete `node_modules/` and `pnpm-lock.yaml`, then `pnpm install`.
+4. `package.json`: the scripts, the `packageManager` (pnpm 11) and the kit pin of
+   `starter/new/package.json`, the name and the port of the site. Delete `node_modules/` and
+   `pnpm-lock.yaml`, then `pnpm install`.
 5. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
    `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`, pinned as for a new site.
 6. `pnpm build` and `pnpm test`, then compare the build with the build before the move:

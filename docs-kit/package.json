@@ -1,11 +1,11 @@
 {
   "name": "@phalcon/docs-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The shared base of the Phalcon documentation sites (Astro and nimbus-docs).",
   "license": "BSD-3-Clause",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.34.5",
+  "packageManager": "pnpm@11.29.0",
   "bin": {
     "docs-kit": "./bin/docs-kit.mjs"
   },

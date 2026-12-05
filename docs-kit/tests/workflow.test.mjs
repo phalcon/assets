@@ -158,6 +158,23 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
   assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
 });
 
+test("the install job installs the kit of the commit from GitHub in a new site, from a new lock into an empty store", () => {
+  // The sites install the kit from GitHub, and their CI installs it from the lock into an empty store: with pnpm 10,
+  // that install got the whole repository and no docs-kit program (#220). The other jobs install the kit from its folder.
+  const workflow = kit();
+  const job = workflow.slice(workflow.indexOf("\n  install:\n"));
+  const lock = job.indexOf("pnpm install --lockfile-only --store-dir ../store-lock");
+  const install = job.indexOf("pnpm install --frozen-lockfile --store-dir ../store-empty");
+
+  assert.match(job, /^\n {2}install:\n(?: {4}#.*\n)* {4}runs-on: ubuntu-latest\n/);
+  assert.match(job, /\n {10}package_json_file: docs-kit\/starter\/new\/package\.json\n/);
+  assert.doesNotMatch(job, /\n\s+cache:/, "no store from a cache");
+  assert.match(job, /\n {10}COMMIT: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}\n/);
+  assert.ok(job.includes("github:phalcon/assets#${COMMIT}&path:/docs-kit"), "the kit of the commit");
+  assert.ok(lock > 0 && lock < install, "a new lock, then an install from it into an empty store");
+  assert.match(job, /\n {10}test -x node_modules\/\.bin\/docs-kit\n/);
+});
+
 test("the caller of a site runs for a change of docs/, of the workflow or of CHANGELOG.md, by hand, and once a week", () => {
   // A pull request that changes docs/ builds the site. CHANGELOG.md is the text of the changelog pages. The weekly
   // run gets the new copies of phalcon/assets.
