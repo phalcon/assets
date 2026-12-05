@@ -160,21 +160,17 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
   assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
 });
 
-test("the install job installs the kit of the commit from GitHub in a new site, from a new lock into an empty store", () => {
-  // The sites install the kit from GitHub, and their CI installs it from the lock into an empty store: with pnpm 10,
-  // that install got the whole repository and no docs-kit program (#220). The other jobs install the kit from its folder.
+test("the install job builds and checks the fixture with the packed kit, from a new lock into an empty store", () => {
+  // The sites install the packed kit: a file that the files list leaves out must fail here (#222).
   const workflow = kit();
   const job = workflow.slice(workflow.indexOf("\n  install:\n"));
-  const lock = job.indexOf("pnpm install --lockfile-only --store-dir ../store-lock");
-  const install = job.indexOf("pnpm install --frozen-lockfile --store-dir ../store-empty");
+  const order = ["pnpm pack --pack-destination ../.tmp/install/dist", "pnpm install --lockfile-only --store-dir ../../store-lock", "pnpm install --frozen-lockfile --store-dir ../../store-empty", "pnpm build", "pnpm test"].map((text) => job.indexOf(text));
 
   assert.match(job, /^\n {2}install:\n(?: {4}#.*\n)* {4}runs-on: ubuntu-latest\n/);
-  assert.match(job, /\n {10}package_json_file: docs-kit\/starter\/new\/package\.json\n/);
   assert.doesNotMatch(job, /\n\s+cache:/, "no store from a cache");
-  assert.match(job, /\n {10}COMMIT: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}\n/);
-  assert.ok(job.includes("github:phalcon/assets#${COMMIT}&path:/docs-kit"), "the kit of the commit");
-  assert.ok(lock > 0 && lock < install, "a new lock, then an install from it into an empty store");
-  assert.match(job, /\n {10}test -x node_modules\/\.bin\/docs-kit\n/);
+  assert.ok(job.includes("cp -r docs-kit-fixture .tmp/install/repository"), "a copy of the fixture repository");
+  assert.ok(job.includes('sed -i "s|\\"file:../../docs-kit\\"|\\"file:${kit}\\"|" package.json'), "the kit is the packed file");
+  assert.ok(order.every((position, index) => position > 0 && (index === 0 || position > order[index - 1])), order.join(", "));
 });
 
 test("the release workflow runs for a kit tag, and only its job can write", () => {
