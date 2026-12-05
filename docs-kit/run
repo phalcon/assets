@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# Run a command of the docs kit in the phalcon-docs image (Node 26, pnpm 10,
+# git). There are no tools on the host.
+#
+#   docs-kit/run pnpm install                       # in docs-kit/
+#   docs-kit/run pnpm test
+#   docs-kit/run --in docs-kit-fixture/docs pnpm build
+#   docs-kit/run --build node --version              # build the image again first
+#
+# The container mounts the root of the assets repository at /repo. The
+# working folder is docs-kit/, or the folder of --in (a path from the root of
+# the repository). The temp files of Node and pnpm stay in .tmp/work/ of the
+# repository, and the pnpm store in .tmp/pnpm-store/ (both ignored by git).
+
+set -e
+
+IMAGE="phalcon-docs"
+BUILD="no"
+FOLDER="docs-kit"
+
+usage() {
+    echo "Usage: ${0} [--build] [--in <path from the repository root>] <command> [args...]" >&2
+    exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --build)
+            BUILD="yes"
+            shift
+            ;;
+        --in)
+            [[ $# -ge 2 ]] || usage
+            FOLDER="${2%/}"
+            shift 2
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+[[ $# -gt 0 ]] || usage
+
+# The folder must be inside the repository.
+if [[ "${FOLDER}" == /* || "${FOLDER}" == *..* || -z "${FOLDER}" ]]; then
+    usage
+fi
+
+if ! command -v docker > /dev/null 2>&1; then
+    echo "docker is required but was not found in PATH" >&2
+    exit 1
+fi
+
+KIT="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "${KIT}/.." && pwd)"
+
+if [[ ! -d "${REPO}/${FOLDER}" ]]; then
+    echo "${FOLDER}: no such folder in the repository" >&2
+    exit 1
+fi
+
+if [[ "${BUILD}" == "yes" ]] || ! docker image inspect "${IMAGE}" > /dev/null 2>&1; then
+    docker build -t "${IMAGE}" "${KIT}/resources/docker"
+fi
+
+mkdir -p "${REPO}/.tmp/work"
+
+exec docker run --rm \
+    -v "${REPO}":/repo \
+    -w "/repo/${FOLDER}" \
+    -e TMPDIR=/repo/.tmp/work \
+    -e npm_config_store_dir=/repo/.tmp/pnpm-store \
+    "${IMAGE}" "$@"

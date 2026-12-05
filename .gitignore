@@ -3,3 +3,5 @@
 /.astro
 /**/*.DS_Store
 /.cache
+/.tmp
+/docs-kit/node_modules

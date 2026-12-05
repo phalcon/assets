@@ -1,0 +1,44 @@
+{
+  "name": "@phalcon/docs-kit",
+  "version": "1.0.0",
+  "description": "The shared base of the Phalcon documentation sites (Astro and nimbus-docs).",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.5",
+  "bin": {
+    "docs-kit": "./bin/docs-kit.mjs"
+  },
+  "files": [
+    "bin",
+    "config.mjs",
+    "config.d.mts",
+    "nimbus.json",
+    "resources",
+    "scripts",
+    "src",
+    "starter",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    "./config": "./config.mjs",
+    "./components": "./src/components.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "test": "node --test \"src/**/*.test.mjs\" \"scripts/*.test.mjs\" \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.8",
+    "@cloudflare/nimbus-docs": "0.20.0",
+    "@iconify-json/ph": "^1.2.0",
+    "@tailwindcss/vite": "^4.1.4",
+    "astro": "~7.3.8",
+    "clsx": "^2.1.1",
+    "pagefind": "^1.5.2",
+    "tailwind-merge": "^3.5.0",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3"
+  }
+}

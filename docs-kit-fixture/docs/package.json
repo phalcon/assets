@@ -1,0 +1,20 @@
+{
+  "name": "phalcon-docs-kit-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.5",
+  "config": {
+    "port": "4329"
+  },
+  "scripts": {
+    "dev": "docs-kit register && docs-kit changelog && docs-kit astro dev",
+    "build": "docs-kit register && docs-kit changelog && docs-kit astro build",
+    "typecheck": "docs-kit register && docs-kit astro check",
+    "test": "docs-kit register && docs-kit test",
+    "lint:docs": "docs-kit nimbus lint"
+  },
+  "dependencies": {
+    "@phalcon/docs-kit": "file:../../docs-kit"
+  }
+}

@@ -1,0 +1,185 @@
+// The rules of the shared docs workflow (.github/workflows/docs-site.yml), of
+// the kit workflow (.github/workflows/docs-kit.yml) and of the caller of a
+// site (starter/new/docs.yml). From the workflow tests of the crest docs site.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const shared = () => read("../../.github/workflows/docs-site.yml");
+const kit = () => read("../../.github/workflows/docs-kit.yml");
+const caller = () => read("../starter/new/docs.yml");
+
+test("the shared workflow is a reusable workflow with the inputs of a site", () => {
+  const workflow = shared();
+
+  assert.match(workflow, /\non:\n {2}workflow_call:\n {4}inputs:\n/);
+  assert.match(workflow, /\n {6}working-directory:\n(?: {8}.*\n)*? {8}type: string\n {8}default: docs\n/);
+  assert.match(workflow, /\n {6}deploy-branch:\n(?: {8}.*\n)*? {8}type: string\n {8}default: production\n/);
+  assert.match(workflow, /\n {6}node-version:\n(?: {8}.*\n)*? {8}type: number\n {8}required: true\n/);
+  assert.match(workflow, /\n {6}publish:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: true\n/);
+});
+
+test("the shared workflow runs in the folder of the site, with the pnpm and the Node of the caller", () => {
+  const workflow = shared();
+
+  assert.match(workflow, /\n {6}run:\n {8}working-directory: \$\{\{ inputs\.working-directory \}\}\n/);
+  assert.match(workflow, /\n {10}package_json_file: \$\{\{ inputs\.working-directory \}\}\/package\.json\n/);
+  assert.match(workflow, /\n {10}node-version: \$\{\{ inputs\.node-version \}\}\n/);
+  assert.match(workflow, /\n {10}cache-dependency-path: \$\{\{ inputs\.working-directory \}\}\/pnpm-lock\.yaml\n/);
+});
+
+test("the shared workflow has one job, site: a pull request run builds and checks, and publishes nothing", () => {
+  const workflow = shared();
+
+  assert.match(workflow, /\njobs:\n {2}site:\n {4}runs-on: ubuntu-latest\n/);
+  assert.doesNotMatch(workflow, /\n {2}publish:\n/);
+});
+
+test("the shared workflow gets the design tools and the design files before the tests", () => {
+  // The tests and the build must see the files that the deploy publishes, checked by the tools that the build uses.
+  const workflow = shared();
+  const at = (text) => workflow.indexOf(text);
+
+  assert.ok(at("run: pnpm exec docs-kit tools") > 0, "the tools step");
+  assert.ok(at("run: pnpm exec docs-kit tools") < at("run: pnpm exec docs-kit tokens"), "the tools come first");
+  assert.ok(at("run: pnpm exec docs-kit tokens") < at("run: pnpm test"), "the design files come before the tests");
+});
+
+test("the shared workflow and the kit scripts read phalcon/assets from assets.phalcon.io", () => {
+  // assets.phalcon.io is the CDN of the Phalcon sites.
+  const workflow = shared();
+  const tokens = read("../scripts/update-tokens.mjs");
+  const tools = read("../scripts/tools.mjs");
+
+  for (const [name, text] of [["docs-site.yml", workflow], ["update-tokens.mjs", tokens], ["tools.mjs", tools]]) {
+    assert.doesNotMatch(text, /raw\.githubusercontent\.com/, name);
+  }
+  assert.match(tokens, /const SOURCE = "https:\/\/assets\.phalcon\.io\/phalcon";/);
+  assert.match(tools, /const TOOLS_URL = "https:\/\/assets\.phalcon\.io\/phalcon\/tools\/";/);
+  assert.match(workflow, /curl -fsSL -o src\/fanart\.html \\\n\s+https:\/\/assets\.phalcon\.io\/phalcon\/fanart-fragment\.html/);
+  assert.match(workflow, /curl -fsSL -o src\/sponsors\.json \\\n\s+https:\/\/assets\.phalcon\.io\/phalcon\/sponsors\.json/);
+});
+
+test("the shared workflow checks the site before it publishes, in this order", () => {
+  // The lint of the links and the nimbus check read the routes of the build (.nimbus/routes.json), so they come
+  // after the build.
+  const workflow = shared();
+  const steps = [
+    "run: pnpm install --frozen-lockfile",
+    "run: pnpm exec docs-kit tools",
+    "run: pnpm exec docs-kit tokens",
+    "run: pnpm test",
+    "run: pnpm typecheck",
+    "https://assets.phalcon.io/phalcon/fanart-fragment.html",
+    "https://assets.phalcon.io/phalcon/sponsors.json",
+    "run: pnpm build",
+    "run: pnpm lint:docs",
+    "run: pnpm exec docs-kit nimbus check",
+    "node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards",
+    "run: pnpm exec docs-kit check-og",
+    "run: pnpm exec docs-kit check-icons",
+    "- name: Publish to the deploy branch",
+  ];
+  const at = steps.map((step) => workflow.indexOf(step));
+
+  assert.deepEqual(steps.filter((step, index) => at[index] < 0), [], "missing steps");
+  assert.deepEqual(at, [...at].sort((left, right) => left - right), "the order of the steps");
+});
+
+test("the shared workflow renders the social cards in the Puppeteer image", () => {
+  assert.match(shared(), /-v "\$PWD:\/docs" -w \/docs ghcr\.io\/puppeteer\/puppeteer:25\.12\.0\n\s+node node_modules\/@phalcon\/docs-kit\/bin\/docs-kit\.mjs cards\n/);
+});
+
+test("the shared workflow publishes only a run of the default branch that is not a pull request, and only with the publish input", () => {
+  // The history of the deploy branch does not grow, and the first run makes the branch: no fetch of the branch.
+  const workflow = shared();
+  const publish = workflow.slice(workflow.indexOf("- name: Publish to the deploy branch"));
+
+  assert.match(
+    publish,
+    // A scheduled run is always on the default branch, and its event has no repository (so no default_branch).
+    /\n {8}if: inputs\.publish && github\.event_name != 'pull_request' && \(github\.event_name == 'schedule' \|\| github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)\)\n/,
+  );
+  assert.match(workflow, /\n {6}DEPLOY_BRANCH: \$\{\{ inputs\.deploy-branch \}\}\n/);
+  assert.ok(publish.includes("checkout --orphan"), "checkout --orphan");
+  assert.ok(publish.includes("${{ runner.temp }}"), "runner.temp");
+  assert.ok(publish.includes("push --force"), "push --force");
+  assert.doesNotMatch(publish, /git fetch/);
+});
+
+test("the deploy commit has the author github-actions[bot]", () => {
+  const publish = shared().slice(shared().indexOf("- name: Publish to the deploy branch"));
+
+  assert.ok(publish.includes('git config user.name "github-actions[bot]"'), "name");
+  assert.ok(publish.includes('git config user.email "41898282+github-actions[bot]@users.noreply.github.com"'), "email");
+  assert.doesNotMatch(publish, /git log -1 --format/);
+});
+
+test("every action is pinned by a 40-character SHA with a version comment", () => {
+  for (const [name, text] of [["docs-site.yml", shared()], ["docs-kit.yml", kit()]]) {
+    const uses = [...text.matchAll(/^\s*(?:- )?uses: (\S+)(.*)$/gm)].filter((match) => !match[1].startsWith("./"));
+
+    assert.ok(uses.length > 0, `${name}: no action`);
+    for (const [line, action, comment] of uses) {
+      assert.match(action, /@[0-9a-f]{40}$/, `${name}: ${line.trim()}`);
+      assert.match(comment, /^ # v\d+(?:\.\d+)*$/, `${name}: ${line.trim()}`);
+    }
+  }
+});
+
+test("the kit workflow runs for a change of the kit, of the fixture or of the two workflows, and by hand", () => {
+  const workflow = kit();
+  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n";
+
+  assert.ok(workflow.includes(`\n  push:\n${paths}`), "push");
+  assert.ok(workflow.includes(`\n  pull_request:\n${paths}`), "pull_request");
+  assert.match(workflow, /\n {2}workflow_dispatch:\n/);
+  assert.match(workflow, /\npermissions:\n {2}contents: read\n/);
+});
+
+test("the fixture job runs the shared workflow on the fixture, and never publishes", () => {
+  const workflow = kit();
+
+  assert.match(
+    workflow,
+    /\n {2}fixture:\n {4}uses: \.\/\.github\/workflows\/docs-site\.yml\n {4}with:\n {6}working-directory: docs-kit-fixture\/docs\n {6}node-version: 26\n {6}publish: false\n/,
+  );
+});
+
+test("the sites job is a matrix of sites.json, skipped for an empty list", () => {
+  // A matrix of an empty list is an error of GitHub Actions.
+  const workflow = kit();
+
+  assert.match(workflow, /\n {2}sites:\n {4}needs: list\n {4}if: needs\.list\.outputs\.sites != '\[\]'\n/);
+  assert.match(workflow, /\n {8}site: \$\{\{ fromJSON\(needs\.list\.outputs\.sites\) \}\}\n/);
+  // The name of the site goes through env:, not into the shell text of run:.
+  assert.match(workflow, /\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n {8}run: node scripts\/check-sites\.mjs "\$SITE"\n/);
+  assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
+});
+
+test("the caller of a site runs for a change of docs/, of the workflow or of CHANGELOG.md, by hand, and once a week", () => {
+  // A pull request that changes docs/ builds the site. CHANGELOG.md is the text of the changelog pages. The weekly
+  // run gets the new copies of phalcon/assets.
+  const workflow = caller();
+  const paths = "    paths: ['docs/**', '.github/workflows/docs.yml', 'CHANGELOG.md']\n";
+
+  assert.ok(workflow.includes(`\n  push:\n    branches:\n      - master\n${paths}`), "push");
+  assert.ok(workflow.includes(`\n  pull_request:\n${paths}`), "pull_request");
+  assert.match(workflow, /\n {2}workflow_dispatch:\n/);
+  assert.match(workflow, /\n {2}schedule:\n {4}- cron: '0 6 \* \* 1'\n/);
+  assert.match(workflow, /\npermissions:\n {2}contents: write\n/);
+  assert.match(workflow, /\n {4}uses: phalcon\/assets\/\.github\/workflows\/docs-site\.yml@\S+ # kit-v\d+\.\d+\.\d+\n {4}with:\n {6}node-version: 26\n/);
+});
+
+test("the shared workflow gives the token only to the publish step", () => {
+  // The install, the tests and the build run code of packages and of assets.phalcon.io: they get no token in
+  // .git/config. The publish step gives the token to its push only, as the header that actions/checkout uses.
+  const workflow = shared();
+  const publish = workflow.slice(workflow.indexOf("- name: Publish to the deploy branch"));
+
+  assert.match(workflow, /uses: actions\/checkout@\S+ # v[\d.]+\n {8}with:\n {10}persist-credentials: false\n/);
+  assert.equal(workflow.match(/github\.token/g)?.length, 1, "one use of the token");
+  assert.match(publish, /\n {10}GITHUB_TOKEN: \$\{\{ github\.token \}\}\n/);
+  assert.match(publish, /git -C "\$DEPLOY" -c "http\.https:\/\/github\.com\/\.extraheader=AUTHORIZATION: basic \$\{AUTHORIZATION\}" push --force /);
+});
