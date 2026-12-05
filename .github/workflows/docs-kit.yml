@@ -116,4 +116,6 @@ jobs:
       - name: Build and check the site on this kit
         # The gate: the build and the checks of the site. The report: the
         # compare with its build on the pinned kit, in the job summary.
-        run: node scripts/check-sites.mjs ${{ matrix.site }}
+        env:
+          SITE: ${{ matrix.site }}
+        run: node scripts/check-sites.mjs "$SITE"

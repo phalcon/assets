@@ -153,7 +153,9 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
 
   assert.match(workflow, /\n {2}sites:\n {4}needs: list\n {4}if: needs\.list\.outputs\.sites != '\[\]'\n/);
   assert.match(workflow, /\n {8}site: \$\{\{ fromJSON\(needs\.list\.outputs\.sites\) \}\}\n/);
-  assert.match(workflow, /run: node scripts\/check-sites\.mjs \$\{\{ matrix\.site \}\}\n/);
+  // The name of the site goes through env:, not into the shell text of run:.
+  assert.match(workflow, /\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n {8}run: node scripts\/check-sites\.mjs "\$SITE"\n/);
+  assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
 });
 
 test("the caller of a site runs for a change of docs/, of the workflow or of CHANGELOG.md, by hand, and once a week", () => {
@@ -168,4 +170,16 @@ test("the caller of a site runs for a change of docs/, of the workflow or of CHA
   assert.match(workflow, /\n {2}schedule:\n {4}- cron: '0 6 \* \* 1'\n/);
   assert.match(workflow, /\npermissions:\n {2}contents: write\n/);
   assert.match(workflow, /\n {4}uses: phalcon\/assets\/\.github\/workflows\/docs-site\.yml@\S+ # kit-v\d+\.\d+\.\d+\n {4}with:\n {6}node-version: 26\n/);
+});
+
+test("the shared workflow gives the token only to the publish step", () => {
+  // The install, the tests and the build run code of packages and of assets.phalcon.io: they get no token in
+  // .git/config. The publish step gives the token to its push only, as the header that actions/checkout uses.
+  const workflow = shared();
+  const publish = workflow.slice(workflow.indexOf("- name: Publish to the deploy branch"));
+
+  assert.match(workflow, /uses: actions\/checkout@\S+ # v[\d.]+\n {8}with:\n {10}persist-credentials: false\n/);
+  assert.equal(workflow.match(/github\.token/g)?.length, 1, "one use of the token");
+  assert.match(publish, /\n {10}GITHUB_TOKEN: \$\{\{ github\.token \}\}\n/);
+  assert.match(publish, /git -C "\$DEPLOY" -c "http\.https:\/\/github\.com\/\.extraheader=AUTHORIZATION: basic \$\{AUTHORIZATION\}" push --force /);
 });

@@ -39,9 +39,12 @@ jobs:
 
     steps:
       - name: Checkout repository
+        # No token in .git/config: the install, the tests and the build run the
+        # code of packages and of assets.phalcon.io. The publish step gives the
+        # token to its push only.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -143,6 +146,7 @@ jobs:
         # to the stable version.
         env:
           DEPLOY: ${{ runner.temp }}/deploy
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -153,4 +157,7 @@ jobs:
           touch "$DEPLOY/.nojekyll"
           git -C "$DEPLOY" add -A
           git -C "$DEPLOY" commit --quiet -m "Deployed ${GITHUB_SHA::7}"
-          git -C "$DEPLOY" push --force origin "HEAD:${DEPLOY_BRANCH}"
+          # The token goes to this push only, as the header that actions/checkout uses.
+          AUTHORIZATION="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::${AUTHORIZATION}"
+          git -C "$DEPLOY" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTHORIZATION}" push --force origin "HEAD:${DEPLOY_BRANCH}"

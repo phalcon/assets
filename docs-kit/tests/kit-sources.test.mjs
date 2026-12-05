@@ -307,3 +307,14 @@ test("Built with Phalcon links to the page on phalcon.io", () => {
   assert.match(source, /["']Built with Phalcon["'], ["']?href["']?: ["']https:\/\/phalcon\.io\/built-with["']/);
   assert.doesNotMatch(source, /builtwith\.phalcon\.io/);
 });
+
+test("the editor config of the kit resolves the aliases of the kit files, with the fixture as the site", () => {
+  // An editor in docs-kit/ reads this file; the type check of the kit files runs in the fixture site.
+  const config = JSON.parse(read("tsconfig.json"));
+
+  assert.equal(config.compilerOptions.baseUrl, undefined, "no baseUrl (TypeScript 6 rejects it)");
+  assert.deepEqual(config.compilerOptions.paths, {
+    "@/*": ["./src/*"],
+    "@site/*": ["../docs-kit-fixture/docs/src/*"],
+  });
+});

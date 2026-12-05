@@ -46,3 +46,16 @@ test("register removes the routes of a removed version", () => {
   assert.equal(existsSync(join(site, "src/pages/6.0/[...slug].astro")), true, "the routes of 6.0 are written");
   assert.equal(existsSync(join(site, "src/components.ts")), true, "the component list is written");
 });
+
+test("a command that needs the generated files stops with a message before register", () => {
+  const site = workFolder("no-register");
+  cpSync(REGISTER_FIXTURE, site, { recursive: true });
+  mkdirSync(join(site, "src/lib"), { recursive: true });
+  writeFileSync(join(site, "src/lib/site.mjs"), 'export const SITE_TITLE = "Register Test";\n');
+
+  const result = run(["changelog"], site);
+
+  assert.equal(result.status, 2);
+  assert.equal(result.stderr, `docs-kit: no generated files in ${site} (src/versions.generated.mjs not found): run docs-kit register first\n`);
+  assert.doesNotMatch(result.stderr, /^\s+at /m, "no stack trace");
+});

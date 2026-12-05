@@ -25,6 +25,7 @@ export function ensureSite(siteRoot) {
 /**
  * @param {string} siteRoot - The folder of the site (docs/).
  * @param {{ generated?: boolean }} [options] - `generated: false` before `docs-kit register`.
+ * @throws {SiteError} When the folder is not a site, or has no generated files (`generated: true`).
  * @returns {Promise<{ root: string, values: Record<string, any>, versions: string[], sidebars: Record<string, unknown> }>}
  */
 export async function loadSite(siteRoot, { generated = true } = {}) {
@@ -35,7 +36,12 @@ export async function loadSite(siteRoot, { generated = true } = {}) {
     return { root: siteRoot, values, versions: [], sidebars: {} };
   }
 
-  const registry = await import(pathToFileURL(join(siteRoot, "src/versions.generated.mjs")).href);
+  const generatedFile = join(siteRoot, "src/versions.generated.mjs");
+  if (!existsSync(generatedFile)) {
+    throw new SiteError(`docs-kit: no generated files in ${siteRoot} (src/versions.generated.mjs not found): run docs-kit register first`);
+  }
+
+  const registry = await import(pathToFileURL(generatedFile).href);
 
   return { root: siteRoot, values, versions: registry.versions, sidebars: registry.sidebars };
 }
