@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "name": "cli-options-parser",
+    "repository": "phalcon/cli-options-parser",
+    "folder": "docs"
+  }
+]
