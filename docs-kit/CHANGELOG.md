@@ -2,13 +2,22 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [Unreleased]
+## [2.1.0](https://github.com/phalcon/assets/releases/tag/kit-v2.1.0) (2026-12-09)
 
 ### Added
 
 - Three commands for a kit release. `docs-kit/update [<package>[@<version>]...] [--reviewed]` moves kit dependencies, writes the changelog lines, runs the nimbus-docs upgrade checks, and installs the kit and the fixture. `docs-kit/release <X.Y.Z|major|minor|patch>` writes the version, the changelog heading with the date, and the two starter pins. `docs-kit/tag [--yes]` tags the last commit of `master` that changed `docs-kit/package.json` after a green kit CI, then waits for the release run. [#228](https://github.com/phalcon/assets/issues/228)
 
-## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (unreleased)
+### Changed
+
+- `astro` from `~7.3.8` to `~7.4.14`. [#230](https://github.com/phalcon/assets/issues/230)
+- `@cloudflare/nimbus-docs` from `0.20.0` to `0.20.2`. Optional reviews: search-unindexed-version, starter-a11y-layout, theme-switch-no-fade. [#230](https://github.com/phalcon/assets/issues/230)
+
+### Security
+
+- A pnpm override `cross-spawn: ^7.1.1` in `docs-kit/pnpm-workspace.yaml` and `docs-kit/starter/shared/pnpm-workspace.yaml`. nimbus-docs 0.20.2 pins `cross-spawn` to `7.0.6`, which has known advisories; 7.1.1 has the fix. A file of `docs-kit/starter/shared/` changed: `docs-kit sync` writes the new `pnpm-workspace.yaml` in each site, before its new lock. [#230](https://github.com/phalcon/assets/issues/230)
+
+## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (2026-12-05)
 
 ### Added
 
