@@ -57,6 +57,18 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Render test of the social cards
+        # The cards render only in Chrome: the test renders them in the
+        # Puppeteer image and measures them (docs-kit/tests/cards.render.mjs).
+        # Chrome keeps its profile in .tmp/og of the repository.
+        working-directory: .
+        run: >-
+          docker run --rm --shm-size=2g -u "$(id -u):$(id -g)"
+          -e HOME=/repo/.tmp/og -e TMPDIR=/repo/.tmp/og
+          -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer
+          -v "$PWD:/repo" -w /repo ghcr.io/puppeteer/puppeteer:25.12.0
+          node --test docs-kit/tests/cards.render.mjs
+
   fixture:
     uses: ./.github/workflows/docs-site.yml
     with:

@@ -95,9 +95,32 @@ export function escapeHtml(text) {
 }
 
 /**
- * The page of a card: resources/og/card.html with the fields of the card, the
- * tokens and the falcon. A class name can break after each backslash of its
- * namespace.
+ * The fit rule of a card: the script of resources/og/card.html makes the name
+ * smaller until it is true, and scripts/render-og-cards.mjs stops when it is
+ * false. cardPage puts the source text of this function into the card page, so
+ * the body uses no name from outside it.
+ *
+ * @param {{ addressTop: number, nameHeight: number, nameWidth: number, pillsBottom: number, size: number }} box
+ *   The measures of a card in px: the top of the address line, the height and the
+ *   width of the name, the bottom of the pills, and the font size of the name.
+ * @returns {boolean} True when the name fits beside the falcon and all the text is above the address line.
+ */
+export function cardFits(box) {
+  // The name is at most 600px wide (the text column beside the falcon), and at
+  // most two lines high (line height 1.05), or three lines at 56px and less (a
+  // long class name of the API).
+  const lines = box.size > 56 ? 2 : 3;
+
+  // The pills end at least 24px above the address line.
+  return box.nameWidth <= 600
+    && box.nameHeight <= Math.ceil(box.size * 1.05 * lines)
+    && box.pillsBottom + 24 <= box.addressTop;
+}
+
+/**
+ * The page of a card: resources/og/card.html with the fit rule, the fields of
+ * the card, the tokens and the falcon. A class name can break after each
+ * backslash of its namespace.
  *
  * @param {string} template The text of resources/og/card.html.
  * @param {{ address: string, tagline?: string, title: string }} card
@@ -107,6 +130,7 @@ export function escapeHtml(text) {
  */
 export function cardPage(template, card, { falcon, tokens }, texts) {
   return template
+    .replace("{{fits}}", () => cardFits.toString())
     .replace("{{tokens}}", () => tokens)
     .replace("{{falcon}}", () => falcon)
     .replace("{{kicker}}", () => escapeHtml(texts.kicker))

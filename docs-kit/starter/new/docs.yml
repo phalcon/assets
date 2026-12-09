@@ -23,6 +23,6 @@ concurrency:
 
 jobs:
   site:
-    uses: phalcon/assets/.github/workflows/docs-site.yml@TODO-the-commit-of-the-tag # kit-v2.1.0
+    uses: phalcon/assets/.github/workflows/docs-site.yml@TODO-the-commit-of-the-tag # kit-v2.1.1
     with:
       node-version: 26

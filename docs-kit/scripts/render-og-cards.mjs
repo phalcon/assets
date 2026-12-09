@@ -3,8 +3,9 @@
  * (the site card) and dist/og/<slug>.png (one card for each page name, the same
  * for every version). The cards and their text are in scripts/og-cards.mjs and
  * the values of the site, the layout in resources/og/card.html of the kit.
- * Fails when a title does not fit beside the falcon (two lines, or three lines
- * at 56px and less).
+ * Fails when a card does not fit (cardFits of scripts/og-cards.mjs): the title
+ * beside the falcon (two lines, or three lines at 56px and less), and all the
+ * text above the address line.
  *
  * Run in the Puppeteer image, in the folder of the site, after the build:
  *
@@ -19,7 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { stableVersion } from "../src/lib/versions.mjs";
-import { cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
+import { cardFits, cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
 import { loadSite } from "./site.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -76,15 +77,14 @@ export async function renderCards(siteRoot) {
 
     await tab.setContent(cardPage(template, card, design, values.CARD), { waitUntil: "load" });
 
-    // The script of the template makes a long name smaller; at its smallest size the name must fit too.
-    const box = await tab.evaluate(() => {
-      const name = document.querySelector("h1 .name");
+    // The script of the template makes a long name smaller; at its smallest size the card must fit too.
+    const box = await tab.evaluate(() => window.cardBox());
 
-      return { height: name.offsetHeight, size: parseFloat(getComputedStyle(name).fontSize), width: name.scrollWidth };
-    });
-
-    if (box.width > 600 || box.height > Math.ceil(box.size * 1.05 * (box.size > 56 ? 2 : 3))) {
-      throw new Error(`${card.file}: the title does not fit (${box.width}x${box.height}px at ${box.size}px)`);
+    if (!cardFits(box)) {
+      throw new Error(
+        `${card.file}: the card does not fit (the name ${box.nameWidth}x${box.nameHeight}px at ${box.size}px; `
+          + `the pills end at ${box.pillsBottom}px, the address starts at ${box.addressTop}px)`,
+      );
     }
 
     mkdirSync(dirname(file), { recursive: true });

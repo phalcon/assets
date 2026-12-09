@@ -70,16 +70,29 @@
     <img class="falcon" src="{{falcon}}" alt="">
 </div>
 <script>
-    // A long name gets smaller until it fits beside the falcon: on two lines, or on
-    // three lines at 56px and less (a long class name of the API). In a block:
-    // render-og-cards.mjs gives each card to the same page.
+    // A long name gets smaller until the card fits (cardFits of scripts/og-cards.mjs):
+    // the name beside the falcon on two lines, or on three lines at 56px and less
+    // (a long class name of the API), and all the text above the address line.
+    // window.cardBox gives the measures to the check of render-og-cards.mjs. In a
+    // block: render-og-cards.mjs gives each card to the same page.
     {
+        const fits = {{fits}};
+        const address = document.querySelector('.address');
         const name = document.querySelector('h1 .name');
-        const fits = (size) => name.scrollWidth <= 600 && name.offsetHeight <= Math.ceil(size * 1.05 * (size > 56 ? 2 : 3));
+        const pills = document.querySelector('.pills');
+        const box = () => ({
+            addressTop: address.getBoundingClientRect().top,
+            nameHeight: name.offsetHeight,
+            nameWidth: name.scrollWidth,
+            pillsBottom: pills.getBoundingClientRect().bottom,
+            size: parseFloat(getComputedStyle(name).fontSize),
+        });
 
-        for (let size = 96; !fits(size) && size > 40; size -= 2) {
+        for (let size = 96; !fits(box()) && size > 40; size -= 2) {
             name.style.fontSize = `${size - 2}px`;
         }
+
+        window.cardBox = box;
     }
 </script>
 </body>

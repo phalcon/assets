@@ -149,6 +149,18 @@ test("the fixture job runs the shared workflow on the fixture, and never publish
   );
 });
 
+test("the kit job runs the render test of the cards in the Puppeteer image, after the tests", () => {
+  // The cards render only in Chrome: `pnpm test` runs with no Chrome.
+  const workflow = kit();
+  const job = workflow.slice(workflow.indexOf("\n  kit:\n"), workflow.indexOf("\n  fixture:\n"));
+  const step = job.indexOf("\n      - name: Render test of the social cards\n");
+
+  assert.ok(step > job.indexOf("run: pnpm test"), "a step after the tests");
+  assert.match(job.slice(step), /\n {8}working-directory: \.\n/, "at the root of the repository");
+  assert.ok(job.includes('-v "$PWD:/repo" -w /repo ghcr.io/puppeteer/puppeteer:25.12.0'), "the Puppeteer image");
+  assert.ok(job.includes("node --test docs-kit/tests/cards.render.mjs"), "the render test");
+});
+
 test("the sites job is a matrix of sites.json, skipped for an empty list", () => {
   // A matrix of an empty list is an error of GitHub Actions.
   const workflow = kit();
