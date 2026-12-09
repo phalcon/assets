@@ -80,7 +80,9 @@ main() {
         fail "$tag has a tag already"
     fi
 
-    sha="$(git log -1 --format=%H origin/master -- docs-kit/package.json)"
+    # --first-parent: with a path, git log leaves out a merge commit that is
+    # the same as one of its parents. The tag goes to the merge commit.
+    sha="$(git log -1 --first-parent --format=%H origin/master -- docs-kit/package.json)"
     short="$(printf '%s' "$sha" | cut -c1-7)"
     check_ci "$sha"
 

@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Fixed
+
+- `docs-kit/tag` tags the merge commit of the release pull request, and checks the CI of that commit. It took the commit of the branch, because `git log` with a path leaves out a merge commit that is the same as one of its parents. [#232](https://github.com/phalcon/assets/issues/232)
+
 ## [2.1.0](https://github.com/phalcon/assets/releases/tag/kit-v2.1.0) (2026-12-09)
 
 ### Added
