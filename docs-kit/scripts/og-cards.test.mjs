@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
+import { cardFits, cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
 
 /** The card texts of a site (CARD of src/lib/site.mjs). */
 const CARD = {
@@ -11,6 +11,9 @@ const CARD = {
   text: "The documentation of Phalcon Crest.",
   title: "crest",
 };
+
+/** The measures of a card that fits: a name of two lines at 96px, the pills 24px above the address. */
+const FITS = { addressTop: 554, nameHeight: 202, nameWidth: 600, pillsBottom: 530, size: 96 };
 
 test("the site card has the title and the tagline of the values, and the address of the repository", () => {
   assert.deepEqual(siteCard({ CARD, REPOSITORY: "https://github.com/phalcon/crest" }), {
@@ -94,4 +97,27 @@ test("cardPage puts the fields into the template, with the characters of HTML es
     'Phalcon · Crest|A &amp; B &lt;C&gt; &quot;D&quot; Phalcon\\<wbr>E||The documentation of Phalcon Crest.|'
       + '<span class="pill">crest.phalcon.io</span>|crest.phalcon.io/latest/a|T|F',
   );
+});
+
+test("cardFits: a name that fits, with the pills 24px above the address, fits", () => {
+  assert.equal(cardFits(FITS), true);
+});
+
+test("cardFits: pills less than 24px above the address do not fit", () => {
+  assert.equal(cardFits({ ...FITS, pillsBottom: 531 }), false);
+});
+
+test("cardFits: a name wider than 600px, or higher than two lines (three at 56px and less), does not fit", () => {
+  assert.equal(cardFits({ ...FITS, nameWidth: 601 }), false);
+  assert.equal(cardFits({ ...FITS, nameHeight: 203 }), false);
+  assert.equal(cardFits({ ...FITS, nameHeight: 177, size: 56 }), true);
+  assert.equal(cardFits({ ...FITS, nameHeight: 177, size: 58 }), false);
+});
+
+test("cardPage puts the fit rule into the page, and the rule works there", () => {
+  const page = cardPage("{{fits}}", { address: "a", title: "t" }, { falcon: "F", tokens: "T" }, CARD);
+  const rule = new Function(`return (${page});`)();
+
+  assert.equal(rule(FITS), true);
+  assert.equal(rule({ ...FITS, pillsBottom: 531 }), false);
 });
