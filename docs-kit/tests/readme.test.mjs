@@ -1,5 +1,5 @@
 // The guides must let a person do the work from them alone: the order of the
-// steps of a new site and of a move, the nimbus update and the release.
+// steps of a new site and of a move, the dependency update and the release.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -33,20 +33,21 @@ test("a new site and a move write the shared files before the first install", ()
   }
 });
 
-test("the nimbus update refreshes and commits the lock files of the kit and of the fixture", () => {
+test("the dependency update uses docs-kit/update and commits the lock files of the kit and of the fixture", () => {
   // The fixture lock records the dependencies of the kit; with an old lock, the fixture builds on the old nimbus.
-  const update = section(read("../../README.md"), "**Update nimbus-docs.**");
+  const update = section(read("../../README.md"), "**Update the kit dependencies and nimbus-docs.**");
 
-  assert.ok(update.includes("docs-kit/run --in docs-kit-fixture/docs pnpm install"), "the install of the fixture");
+  assert.ok(update.includes("docs-kit/update"), "the update command");
+  assert.ok(update.includes("docs-kit/update --reviewed"), "the update after the nimbus reviews");
   assert.ok(update.includes("docs-kit-fixture/docs/pnpm-lock.yaml"), "the fixture lock");
   assert.ok(update.includes("docs-kit/pnpm-lock.yaml"), "the kit lock");
 });
 
-test("the release names the commit of the tag, the pins of the starter and the date of the changelog", () => {
+test("the release uses docs-kit/release and docs-kit/tag, and names the pins of the starter", () => {
   const release = section(read("../../README.md"), "**Release a kit version.**");
 
-  assert.ok(release.includes("git rev-parse kit-vX.Y.Z^{commit}"), "the commit of the tag");
+  assert.ok(release.includes("docs-kit/release"), "the release command");
+  assert.ok(release.includes("docs-kit/tag"), "the tag command");
   assert.ok(release.includes("starter/new/package.json"), "the pin of the starter package");
   assert.ok(release.includes("starter/new/docs.yml"), "the pin of the starter caller");
-  assert.ok(release.includes("(unreleased)"), "the date of the changelog");
 });
