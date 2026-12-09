@@ -3,7 +3,7 @@
 // real git repository with a local bare origin, and a stub gh on PATH.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -59,13 +59,14 @@ function runTag(repo, args, input = "") {
 
 /**
  * A repository with a bare origin. Commit A sets docs-kit/package.json to 2.1.0; commit B, after it, changes only
- * README.md. Both are on origin/master.
+ * README.md. Both are on origin/master. With `merge`, commit A is on a branch, and a merge commit (the commit A of
+ * master) brings it into master.
  *
  * @param {string} name The work folder.
- * @param {{ ci: object[], tagged?: boolean, watch?: number }} options The docs-kit.yml runs of commit A, a
- *   kit-v2.1.0 tag on origin before the run, and the exit code of the release run watch.
+ * @param {{ ci: object[], tagged?: boolean, watch?: number, merge?: boolean }} options The docs-kit.yml runs of
+ *   commit A, a kit-v2.1.0 tag on origin before the run, the exit code of the release run watch, and a merge.
  */
-function tagRepo(name, { ci, tagged = false, watch = 0 }) {
+function tagRepo(name, { ci, tagged = false, watch = 0, merge = false }) {
   const folder = workFolder(name);
   const repo = { origin: join(folder, "origin.git"), clone: join(folder, "clone"), bin: join(folder, "bin"), gh: join(folder, "gh") };
   git(folder, "init", "-q", "--bare", "-b", "master", repo.origin);
@@ -78,8 +79,15 @@ function tagRepo(name, { ci, tagged = false, watch = 0 }) {
   writeFileSync(join(repo.clone, "README.md"), "one\n");
   git(repo.clone, "add", "-A");
   git(repo.clone, "commit", "-q", "-m", "start");
+  if (merge) {
+    git(repo.clone, "switch", "-q", "-c", "release");
+  }
   version("2.1.0");
   git(repo.clone, "commit", "-q", "-am", "[#9] - Release 2.1.0 (#10)");
+  if (merge) {
+    git(repo.clone, "switch", "-q", "master");
+    git(repo.clone, "merge", "-q", "--no-ff", "-m", "Merge pull request #10", "release");
+  }
   repo.commitA = git(repo.clone, "rev-parse", "HEAD");
   writeFileSync(join(repo.clone, "README.md"), "two\n");
   git(repo.clone, "commit", "-q", "-am", "a later change");
@@ -107,6 +115,15 @@ test("a green CI: the tag goes to the last commit that changed docs-kit/package.
   assert.equal(remoteTag(repo, "kit-v2.1.0"), repo.commitA);
   assert.match(result.stdout, new RegExp(`docs-site\\.yml@${repo.commitA} # kit-v2\\.1\\.0`));
   assert.match(result.stdout, /https:\/\/github\.com\/phalcon\/assets\/releases\/tag\/kit-v2\.1\.0/);
+});
+
+test("a merged pull request: the tag and the CI check use the merge commit", () => {
+  const repo = tagRepo("tag-merge", { ci: GREEN, merge: true });
+  const result = runTag(repo, ["--yes"]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(remoteTag(repo, "kit-v2.1.0"), repo.commitA);
+  assert.match(readFileSync(join(repo.gh, "log"), "utf8"), new RegExp(`docs-kit\\.yml --commit ${repo.commitA} `));
 });
 
 test("a yes answer tags", () => {
