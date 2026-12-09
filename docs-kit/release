@@ -1,0 +1,6 @@
+#!/bin/sh
+# Write a kit release: the version, the changelog heading and the two pins of a
+# new site (scripts/release.mjs, in the phalcon-docs image).
+#
+#   docs-kit/release <X.Y.Z|major|minor|patch>
+exec "$(dirname "$0")/run" node scripts/release.mjs "$@"

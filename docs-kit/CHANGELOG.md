@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- Three commands for a kit release. `docs-kit/update [<package>[@<version>]...] [--reviewed]` moves kit dependencies, writes the changelog lines, runs the nimbus-docs upgrade checks, and installs the kit and the fixture. `docs-kit/release <X.Y.Z|major|minor|patch>` writes the version, the changelog heading with the date, and the two starter pins. `docs-kit/tag [--yes]` tags the last commit of `master` that changed `docs-kit/package.json` after a green kit CI, then waits for the release run. [#228](https://github.com/phalcon/assets/issues/228)
+
 ## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (unreleased)
 
 ### Added

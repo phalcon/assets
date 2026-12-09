@@ -1,0 +1,6 @@
+#!/bin/sh
+# Update the dependencies of the kit, the kit lock and the fixture
+# (scripts/update.mjs, in the phalcon-docs image). It never commits.
+#
+#   docs-kit/update [<package>[@<version>]...] [--reviewed]
+exec "$(dirname "$0")/run" node scripts/update.mjs "$@"
