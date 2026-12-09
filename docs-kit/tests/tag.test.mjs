@@ -1,5 +1,5 @@
-// docs-kit/tag: the tag of a kit release on the last commit of master that
-// changed docs-kit/package.json, only after a green kit CI. The tests use a
+// docs-kit/tag: the tag of a kit release on the commit of master that set the
+// version in docs-kit/package.json, only after a green kit CI. The tests use a
 // real git repository with a local bare origin, and a stub gh on PATH.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -10,7 +10,25 @@ import { fileURLToPath } from "node:url";
 
 import { workFolder } from "./support.mjs";
 
-const TAG = fileURLToPath(new URL("../tag", import.meta.url));
+/**
+ * The stub of gh: it logs its arguments and prints the CI runs of docs-kit.yml (one TSV line for each run: status,
+ * conclusion, url). For docs-kit-release.yml it prints the ids of the old runs, and also the id of the new run when
+ * origin has the tag. "run view <id>" prints the status and the conclusion of the run, or fails when the file is not
+ * there. "run watch" exits with the code in the watch file.
+ */
+const GH_STUB = `#!/bin/sh
+printf '%s\\n' "$*" >>"$GH_DIR/log"
+case "$*" in
+    *"run list"*"docs-kit.yml"*) cat "$GH_DIR/ci" ;;
+    *"run list"*"docs-kit-release.yml"*)
+        cat "$GH_DIR/release-old"
+        if git --git-dir="$ORIGIN" rev-parse -q --verify refs/tags/kit-v2.1.0 >/dev/null; then
+            printf '42\\n'
+        fi ;;
+    *"run view"*) cat "$GH_DIR/view-$3" 2>/dev/null || exit 1 ;;
+    *"run watch"*) exit "$(cat "$GH_DIR/watch")" ;;
+esac
+`;
 const GREEN = [{ status: "completed", conclusion: "success", url: "https://example.test/run/0" }];
 const IDENTITY = {
   GIT_AUTHOR_NAME: "Test",
@@ -18,19 +36,7 @@ const IDENTITY = {
   GIT_COMMITTER_NAME: "Test",
   GIT_COMMITTER_EMAIL: "test@example.test",
 };
-
-/**
- * The stub of gh: it logs its arguments, prints the CI runs of docs-kit.yml (one TSV line for each run: status,
- * conclusion, url) and the id of the release run, and exits with the code of "run watch".
- */
-const GH_STUB = `#!/bin/sh
-printf '%s\\n' "$*" >>"$GH_DIR/log"
-case "$*" in
-    *"run list"*"docs-kit.yml"*) cat "$GH_DIR/ci" ;;
-    *"run list"*"docs-kit-release.yml"*) cat "$GH_DIR/release-id" ;;
-    *"run watch"*) exit "$(cat "$GH_DIR/watch")" ;;
-esac
-`;
+const TAG = fileURLToPath(new URL("../tag", import.meta.url));
 
 /** Run git in a folder. Returns the trimmed output; throws on a failure. */
 function git(cwd, ...args) {
@@ -53,7 +59,14 @@ function runTag(repo, args, input = "") {
     cwd: repo.clone,
     encoding: "utf8",
     input,
-    env: { ...process.env, ...IDENTITY, PATH: `${repo.bin}:${process.env.PATH}`, GH_DIR: repo.gh, TAG_INTERVAL: "0" },
+    env: {
+      ...process.env,
+      ...IDENTITY,
+      PATH: `${repo.bin}:${process.env.PATH}`,
+      GH_DIR: repo.gh,
+      ORIGIN: repo.origin,
+      TAG_INTERVAL: "0",
+    },
   });
 }
 
@@ -63,10 +76,20 @@ function runTag(repo, args, input = "") {
  * master) brings it into master.
  *
  * @param {string} name The work folder.
- * @param {{ ci: object[], tagged?: boolean, watch?: number, merge?: boolean }} options The docs-kit.yml runs of
- *   commit A, a kit-v2.1.0 tag on origin before the run, the exit code of the release run watch, and a merge.
+ * @param {object} options
+ * @param {object[]} options.ci The docs-kit.yml runs of commit A.
+ * @param {boolean} [options.tagged] A kit-v2.1.0 tag on origin before the run.
+ * @param {number} [options.watch] The exit code of "gh run watch".
+ * @param {boolean} [options.merge] Commit A is a merge commit.
+ * @param {string|null} [options.release] The status and the conclusion of the new release run (42), or null when
+ *   gh cannot read it.
+ * @param {boolean} [options.oldRun] Commit A has an old failed release run (41) before the push of the tag.
+ * @param {boolean} [options.laterPackage] Commit B also adds a dependency to docs-kit/package.json.
+ * @param {boolean} [options.lsRemoteFails] "git ls-remote" fails.
  */
-function tagRepo(name, { ci, tagged = false, watch = 0, merge = false }) {
+function tagRepo(name, options) {
+  const { ci, tagged = false, watch = 0, merge = false, release = "completed success" } = options;
+  const { oldRun = false, laterPackage = false, lsRemoteFails = false } = options;
   const folder = workFolder(name);
   const repo = { origin: join(folder, "origin.git"), clone: join(folder, "clone"), bin: join(folder, "bin"), gh: join(folder, "gh") };
   git(folder, "init", "-q", "--bare", "-b", "master", repo.origin);
@@ -74,7 +97,8 @@ function tagRepo(name, { ci, tagged = false, watch = 0, merge = false }) {
   git(repo.clone, "remote", "add", "origin", repo.origin);
 
   mkdirSync(join(repo.clone, "docs-kit"), { recursive: true });
-  const version = (value) => writeFileSync(join(repo.clone, "docs-kit/package.json"), `{\n  "name": "@phalcon/docs-kit",\n  "version": "${value}"\n}\n`);
+  const version = (value, more = "") =>
+    writeFileSync(join(repo.clone, "docs-kit/package.json"), `{\n  "name": "@phalcon/docs-kit",\n  "version": "${value}"${more}\n}\n`);
   version("2.0.0");
   writeFileSync(join(repo.clone, "README.md"), "one\n");
   git(repo.clone, "add", "-A");
@@ -90,6 +114,9 @@ function tagRepo(name, { ci, tagged = false, watch = 0, merge = false }) {
   }
   repo.commitA = git(repo.clone, "rev-parse", "HEAD");
   writeFileSync(join(repo.clone, "README.md"), "two\n");
+  if (laterPackage) {
+    version("2.1.0", ',\n  "dependencies": {\n    "clsx": "^2.1.1"\n  }');
+  }
   git(repo.clone, "commit", "-q", "-am", "a later change");
   git(repo.clone, "push", "-q", "origin", "master");
   if (tagged) {
@@ -101,13 +128,23 @@ function tagRepo(name, { ci, tagged = false, watch = 0, merge = false }) {
   writeFileSync(join(repo.bin, "gh"), GH_STUB);
   chmodSync(join(repo.bin, "gh"), 0o755);
   writeFileSync(join(repo.gh, "ci"), ci.map((run) => `${run.status}\t${run.conclusion}\t${run.url ?? ""}\n`).join(""));
-  writeFileSync(join(repo.gh, "release-id"), "42\n");
+  writeFileSync(join(repo.gh, "release-old"), oldRun ? "41\n" : "");
+  writeFileSync(join(repo.gh, "view-41"), "completed failure\n");
+  if (release !== null) {
+    writeFileSync(join(repo.gh, "view-42"), `${release}\n`);
+  }
   writeFileSync(join(repo.gh, "watch"), `${watch}\n`);
+  if (lsRemoteFails) {
+    const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+    const wrapper = `#!/bin/sh\nif [ "$1" = ls-remote ]; then\n    echo "fatal: cannot read origin" >&2\n    exit 128\nfi\nexec ${realGit} "$@"\n`;
+    writeFileSync(join(repo.bin, "git"), wrapper);
+    chmodSync(join(repo.bin, "git"), 0o755);
+  }
 
   return repo;
 }
 
-test("a green CI: the tag goes to the last commit that changed docs-kit/package.json", () => {
+test("a green CI: the tag goes to the commit that set the version", () => {
   const repo = tagRepo("tag-green", { ci: GREEN });
   const result = runTag(repo, ["--yes"]);
 
@@ -119,6 +156,15 @@ test("a green CI: the tag goes to the last commit that changed docs-kit/package.
 
 test("a merged pull request: the tag and the CI check use the merge commit", () => {
   const repo = tagRepo("tag-merge", { ci: GREEN, merge: true });
+  const result = runTag(repo, ["--yes"]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(remoteTag(repo, "kit-v2.1.0"), repo.commitA);
+  assert.match(readFileSync(join(repo.gh, "log"), "utf8"), new RegExp(`docs-kit\\.yml --commit ${repo.commitA} `));
+});
+
+test("a later change of docs-kit/package.json: the tag goes to the commit that set the version", () => {
+  const repo = tagRepo("tag-later-package", { ci: GREEN, laterPackage: true });
   const result = runTag(repo, ["--yes"]);
 
   assert.equal(result.status, 0, result.stderr);
@@ -168,13 +214,50 @@ test("no answer: no tag", () => {
   assert.equal(remoteTag(repo, "kit-v2.1.0"), null);
 });
 
+test("a failed read of the tags of origin stops with no tag", () => {
+  const repo = tagRepo("tag-ls-remote", { ci: GREEN, lsRemoteFails: true });
+  const result = runTag(repo, ["--yes"]);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot read the tags of origin/);
+  assert.equal(remoteTag(repo, "kit-v2.1.0"), null);
+});
+
 test("a red release run names the README part", () => {
-  const repo = tagRepo("tag-release-red", { ci: GREEN, watch: 1 });
+  const repo = tagRepo("tag-release-red", { ci: GREEN, watch: 1, release: "completed failure" });
   const result = runTag(repo, ["--yes"]);
 
   assert.equal(result.status, 1);
   assert.equal(remoteTag(repo, "kit-v2.1.0"), repo.commitA);
   assert.match(result.stderr, /README\.md, "Release a kit version"/);
+});
+
+test("a watch error with a green release run: the release passes", () => {
+  const repo = tagRepo("tag-watch-error", { ci: GREEN, watch: 1 });
+  const result = runTag(repo, ["--yes"]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`docs-site\\.yml@${repo.commitA} # kit-v2\\.1\\.0`));
+});
+
+test("an old release run of the same commit: the command watches the new run", () => {
+  const repo = tagRepo("tag-old-run", { ci: GREEN, oldRun: true });
+  const result = runTag(repo, ["--yes"]);
+  const log = readFileSync(join(repo.gh, "log"), "utf8");
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(log, /run watch 42 /);
+  assert.doesNotMatch(log, /run (watch|view) 41 /);
+});
+
+test("a release run that cannot be read: the run address and the caller line, not the README steps", () => {
+  const repo = tagRepo("tag-release-unknown", { ci: GREEN, watch: 1, release: null });
+  const result = runTag(repo, ["--yes"]);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot read the result of the release run https:\/\/github\.com\/phalcon\/assets\/actions\/runs\/42/);
+  assert.match(result.stderr, new RegExp(`docs-site\\.yml@${repo.commitA} # kit-v2\\.1\\.0`));
+  assert.doesNotMatch(result.stderr, /README/);
 });
 
 test("an unknown option prints the usage", () => {

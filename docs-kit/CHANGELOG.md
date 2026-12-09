@@ -7,6 +7,8 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Fixed
 
 - `docs-kit/tag` tags the merge commit of the release pull request, and checks the CI of that commit. It took the commit of the branch, because `git log` with a path leaves out a merge commit that is the same as one of its parents. [#232](https://github.com/phalcon/assets/issues/232)
+- `docs-kit/tag` tags the commit that set the version: a later change of `docs-kit/package.json` does not get the tag. It watches only the release run of the new tag push, and it reads the result with `gh run view` when `gh run watch` stops on an API error. It stops when it cannot read the tags of `origin`. [#234](https://github.com/phalcon/assets/issues/234)
+- `docs-kit/update` lists the changes that were in `docs-kit/` and `docs-kit-fixture/` before the run when a step fails: the way back (`git checkout`) also removes them. A given version must be `X.Y.Z`. It shows the error of `pnpm outdated` and `git status`, not "none". [#234](https://github.com/phalcon/assets/issues/234)
 
 ## [2.1.0](https://github.com/phalcon/assets/releases/tag/kit-v2.1.0) (2026-12-09)
 

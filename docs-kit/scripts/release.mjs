@@ -109,6 +109,7 @@ function replaceOnce(text, old, replacement, file) {
   return text.replace(old, () => replacement);
 }
 
+/** Write the release of the target of the command line. Return the exit code. */
 function main([target]) {
   if (target === undefined) {
     console.error("usage: docs-kit/release <X.Y.Z|major|minor|patch>");
