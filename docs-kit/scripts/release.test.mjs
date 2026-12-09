@@ -8,6 +8,7 @@ import { releaseAddress } from "./checks.mjs";
 import { nextVersion, release } from "./release.mjs";
 import { releaseNotes } from "./release-notes.mjs";
 
+const CALLER = "    uses: phalcon/assets/.github/workflows/docs-site.yml@TODO-the-commit-of-the-tag # kit-v2.0.0\n";
 const CHANGELOG = [
   "# Changelog",
   "",
@@ -24,8 +25,6 @@ const CHANGELOG = [
   "- The release workflow.",
   "",
 ].join("\n");
-
-const CALLER = "    uses: phalcon/assets/.github/workflows/docs-site.yml@TODO-the-commit-of-the-tag # kit-v2.0.0\n";
 
 /** A kit folder with the four release files of version 2.0.0 in a new work folder. */
 function kitCopy(name, { changelog = CHANGELOG, caller = CALLER } = {}) {

@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 const NIMBUS = "@cloudflare/nimbus-docs";
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const RESTORE = "To go back: git checkout -- docs-kit docs-kit-fixture";
+const VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
  * The changelog with the lines under "## [Unreleased]" / "### Changed". It makes the section before the first release
@@ -86,13 +87,24 @@ export function changelogWithMoves(text, lines) {
   return all.join("\n");
 }
 
-/** Print the failed step, the end of its output, and the way back. Return 1. */
-function failed(print, step, result) {
+/**
+ * Print the failed step, the end of its output, and the way back. The way back also removes the changes that were in
+ * the kit folders before the run (`before`, the result of git status --porcelain): print them. Return 1.
+ */
+function failed(print, step, result, before) {
   print(`${step} failed (exit code ${result.status}):`);
   for (const line of `${result.stderr}\n${result.stdout}`.trim().split("\n").slice(-20)) {
     print(`  ${line}`);
   }
   print(RESTORE);
+  if (before.status !== 0) {
+    print("Warning: git status failed before the run. Read git status before the checkout: it can remove changes of yours.");
+  } else if (before.stdout.trim() !== "") {
+    print("Warning: these changes were there before the run, and the checkout removes them too:");
+    for (const line of before.stdout.trimEnd().split("\n")) {
+      print(`  ${line}`);
+    }
+  }
 
   return 1;
 }
@@ -107,6 +119,22 @@ function lineOf(version) {
   const [major, minor] = version.split(".");
 
   return major === "0" ? `0.${minor}` : major;
+}
+
+/**
+ * The output of an information command for the report: its output, "  none" when it has no output, or the error.
+ * pnpm outdated exits 1 when it lists packages, so only a failure with no output is an error.
+ */
+function listing(name, result) {
+  const output = result.stdout.trimEnd();
+  if (output !== "") {
+    return output;
+  }
+  if (result.status !== 0) {
+    return `  ${name} failed: ${result.stderr.trim().split("\n")[0]}`;
+  }
+
+  return "  none";
 }
 
 /** The new spec of a dependency: the prefix of the old spec (none, ~ or ^) and the version. */
@@ -153,7 +181,11 @@ function parseRequest(args) {
       throw new Error(`unknown option ${arg}`);
     } else {
       const at = arg.lastIndexOf("@");
-      packages.push(at > 0 ? { name: arg.slice(0, at), version: arg.slice(at + 1) } : { name: arg, version: null });
+      const version = at > 0 ? arg.slice(at + 1) : null;
+      if (version !== null && !VERSION.test(version)) {
+        throw new Error(`${arg}: the version must be X.Y.Z`);
+      }
+      packages.push({ name: at > 0 ? arg.slice(0, at) : arg, version });
     }
   }
 
@@ -171,11 +203,6 @@ function parseRequest(args) {
 export async function update({ repoRoot, args, run, latest, print }) {
   const kit = join(repoRoot, "docs-kit");
   const fixture = join(repoRoot, "docs-kit-fixture/docs");
-  const step = (name, command, commandArgs, cwd) => {
-    const result = run(command, commandArgs, cwd);
-
-    return result.status === 0 ? null : failed(print, name, result);
-  };
 
   let request;
   try {
@@ -212,6 +239,14 @@ export async function update({ repoRoot, args, run, latest, print }) {
     }
   }
 
+  // The changes before the first write: the way back of a failed step also removes them.
+  const before = run("git", ["status", "--porcelain", "--", "docs-kit", "docs-kit-fixture"], repoRoot);
+  const step = (name, command, commandArgs, cwd) => {
+    const result = run(command, commandArgs, cwd);
+
+    return result.status === 0 ? null : failed(print, name, result, before);
+  };
+
   const changelogFile = join(kit, "CHANGELOG.md");
   if (moves.length > 0) {
     for (const { name, oldSpec, spec } of moves) {
@@ -235,7 +270,7 @@ export async function update({ repoRoot, args, run, latest, print }) {
     try {
       review = nimbusReview(JSON.parse(dryRun.stdout));
     } catch {
-      return failed(print, "nimbus-docs migrate --dry-run", dryRun);
+      return failed(print, "nimbus-docs migrate --dry-run", dryRun, before);
     }
     if ((review.migrations > 0 || review.required.length > 0) && !request.reviewed) {
       print(`nimbus-docs: ${review.migrations} migrations, required reviews: ${review.required.join(", ") || "none"}`);
@@ -276,16 +311,17 @@ export async function update({ repoRoot, args, run, latest, print }) {
 
   if (request.packages.length === 0 && !request.reviewed) {
     print("pnpm outdated (information):");
-    print(run("pnpm", ["outdated"], kit).stdout.trimEnd() || "  none");
+    print(listing("pnpm outdated", run("pnpm", ["outdated"], kit)));
   }
 
   print("Changed files:");
-  print(run("git", ["status", "--short"], repoRoot).stdout.trimEnd() || "  none");
+  print(listing("git status", run("git", ["status", "--short"], repoRoot)));
   print("Next: check docs-kit/CHANGELOG.md, then run docs-kit/release <X.Y.Z|major|minor|patch>.");
 
   return 0;
 }
 
+/** Run the update with the arguments of the command line. Return the exit code. */
 async function main(args) {
   const run = (command, commandArgs, cwd) => {
     const result = spawnSync(command, commandArgs, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });

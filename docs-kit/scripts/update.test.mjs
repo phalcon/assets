@@ -6,6 +6,10 @@ import { test } from "node:test";
 import { workFolder } from "../tests/support.mjs";
 import { changelogWithMoves, isNewLine, newSpec, nimbusReview, outdatedSummary, update } from "./update.mjs";
 
+/** The call that reads the changes in the kit folders before the first write. */
+const BEFORE = "git status --porcelain -- docs-kit docs-kit-fixture";
+
+const CHANGELOG = "# Changelog\n\n## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (2026-12-05)\n\n- Old.\n";
 /** The shape of the real migrate report of nimbus-docs 0.20.2 (migrate --dry-run --json). */
 const MIGRATE_OPTIONAL = {
   status: "passed",
@@ -34,7 +38,6 @@ const OUTDATED = {
 };
 
 const PACKAGE = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "dependencies": {\n    "@cloudflare/nimbus-docs": "0.20.0",\n    "astro": "~7.3.8"\n  }\n}\n';
-const CHANGELOG = "# Changelog\n\n## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (2026-12-05)\n\n- Old.\n";
 
 /** The name of a recorded call: "fixture " for the fixture folder, then the command without "pnpm exec". */
 function callName({ command, args, cwd }) {
@@ -53,8 +56,8 @@ function read(repo, file) {
  *
  * @param {string} name The work folder.
  * @param {string[]} args The arguments of docs-kit/update.
- * @param {{ latest?: string, migrate?: object, fail?: string }} options The newest version, the migrate report, and
- *   the name of a call that fails.
+ * @param {{ latest?: string, migrate?: object, fail?: string|string[], dirty?: string }} options The newest version,
+ *   the migrate report, the names of the calls that fail, and the changes in the kit folders before the run.
  */
 async function runUpdate(name, args, options) {
   const repo = workFolder(name);
@@ -69,7 +72,7 @@ async function runUpdate(name, args, options) {
     const call = { command, args: commandArgs, cwd };
     calls.push(call);
     const called = callName(call);
-    if (called === options.fail) {
+    if ([].concat(options.fail ?? []).includes(called)) {
       return { status: 1, stdout: "", stderr: "ERR_PNPM_NO_MATCHING_VERSION\n" };
     }
     if (called === "nimbus-docs migrate --dry-run --json") {
@@ -80,6 +83,9 @@ async function runUpdate(name, args, options) {
     }
     if (called === "nimbus-docs outdated --json") {
       return { status: 1, stdout: JSON.stringify(OUTDATED), stderr: "" };
+    }
+    if (called === BEFORE) {
+      return { status: 0, stdout: options.dirty ?? "", stderr: "" };
     }
     if (called === "pnpm outdated") {
       return { status: 1, stdout: "astro  7.3.8  7.4.14\n", stderr: "" };
@@ -140,6 +146,7 @@ test("a nimbus move with optional reviews only: migrate --yes, then the fixture"
   assert.equal(code, 0, printed);
   assert.equal(JSON.parse(read(repo, "docs-kit/package.json")).dependencies["@cloudflare/nimbus-docs"], "0.20.2");
   assert.deepEqual(calls.map(callName), [
+    BEFORE,
     "pnpm install",
     "nimbus-docs migrate --dry-run --json",
     "nimbus-docs migrate --yes",
@@ -160,7 +167,7 @@ test("a required review stops before the record and the fixture", async () => {
   const { calls, code, printed } = await runUpdate("update-required", ["@cloudflare/nimbus-docs@0.21.0"], { migrate: MIGRATE_REQUIRED });
 
   assert.equal(code, 1);
-  assert.deepEqual(calls.map(callName), ["pnpm install", "nimbus-docs migrate --dry-run --json"]);
+  assert.deepEqual(calls.map(callName), [BEFORE, "pnpm install", "nimbus-docs migrate --dry-run --json"]);
   assert.match(printed, /new-config/);
   assert.match(printed, /make the reviews in the kit, then run docs-kit\/update --reviewed/);
 });
@@ -198,6 +205,45 @@ test("a failed step names the step and the way back", async () => {
   assert.match(printed, /pnpm install failed/);
   assert.match(printed, /ERR_PNPM_NO_MATCHING_VERSION/);
   assert.match(printed, /git checkout -- docs-kit docs-kit-fixture/);
+  assert.doesNotMatch(printed, /Warning/);
+});
+
+test("a failed step after changes of the person: the way back warns that it removes them too", async () => {
+  const { code, printed } = await runUpdate("update-fails-dirty", ["--reviewed"], {
+    migrate: MIGRATE_REQUIRED,
+    fail: "nimbus-docs migrate --yes",
+    dirty: " M docs-kit/config.mjs\n",
+  });
+
+  assert.equal(code, 1);
+  assert.match(printed, /nimbus-docs migrate --yes failed/);
+  assert.match(printed, /git checkout -- docs-kit docs-kit-fixture\nWarning: these changes were there before the run, and the checkout removes them too:\n {2} M docs-kit\/config\.mjs/);
+});
+
+test("a failed step when git status failed before the run: the way back says to read git status first", async () => {
+  const { code, printed } = await runUpdate("update-fails-status", ["astro"], { latest: "7.4.14", fail: [BEFORE, "pnpm install"] });
+
+  assert.equal(code, 1);
+  assert.match(printed, /Warning: git status failed before the run\. Read git status before the checkout/);
+});
+
+test("a given version that is not X.Y.Z stops, and nothing is written", async () => {
+  for (const arg of ["astro@latest", "astro@^7.4.0", "astro@"]) {
+    const { calls, code, printed, repo } = await runUpdate(`update-version-${arg.length}`, [arg], {});
+
+    assert.equal(code, 2, arg);
+    assert.match(printed, new RegExp(`${arg.replace("^", "\\^")}: the version must be X\\.Y\\.Z`));
+    assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("pnpm outdated and git status that fail show the error, not none", async () => {
+  const { code, printed } = await runUpdate("update-info-fails", [], { fail: ["pnpm outdated", "git status --short"] });
+
+  assert.equal(code, 0);
+  assert.match(printed, /pnpm outdated \(information\):\n {2}pnpm outdated failed: ERR_PNPM_NO_MATCHING_VERSION/);
+  assert.match(printed, /Changed files:\n {2}git status failed: ERR_PNPM_NO_MATCHING_VERSION/);
 });
 
 test("no packages: install, fixture, outdated", async () => {
@@ -205,6 +251,7 @@ test("no packages: install, fixture, outdated", async () => {
 
   assert.equal(code, 0, printed);
   assert.deepEqual(calls.map(callName), [
+    BEFORE,
     "pnpm install",
     "fixture pnpm install --force",
     "fixture docs-kit sync",

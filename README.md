@@ -99,10 +99,10 @@ The tools run in Docker:
 **Update the kit dependencies and nimbus-docs.** The kit pins nimbus-docs to an exact version, because a nimbus update is code work. The update run of the team reports a newer version of a kit dependency as a change by hand (`by hand`). On a branch:
 
 1. `docs-kit/update <package>[@<version>]...`, for example `docs-kit/update astro @cloudflare/nimbus-docs`:
-   - for each package, it sets the newest version (or the given version) in `docs-kit/package.json`, with the prefix of the old version (`~`, `^` or none), and adds a line under `## [Unreleased]` of `docs-kit/CHANGELOG.md`. A new major moves only with its version (`astro@8.0.0`);
+   - for each package, it sets the newest version (or the given version, `X.Y.Z`) in `docs-kit/package.json`, with the prefix of the old version (`~`, `^` or none), and adds a line under `## [Unreleased]` of `docs-kit/CHANGELOG.md`. A new major moves only with its version (`astro@8.0.0`);
    - it installs the kit, then the fixture (`pnpm install --force` and `docs-kit sync` in `docs-kit-fixture/docs`), and lists the changed files. It does not commit.
 
-   With no package, it installs the kit and the fixture, and shows `pnpm outdated` (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`.
+   With no package, it installs the kit and the fixture, and shows `pnpm outdated` (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
 2. For a nimbus-docs move, it runs `nimbus-docs migrate --dry-run`:
    - with no migration and no required review, it records the version in `docs-kit/nimbus.json` (`migrate --yes`), and adds the optional reviews to the changelog line;
    - else it stops before the fixture. Read the reviews (`docs-kit/run pnpm exec nimbus-docs migrate --dry-run`) and make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`. Then `docs-kit/update --reviewed` records the version and installs the fixture.
@@ -123,13 +123,13 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    The version: major when a site must change a file that it writes by hand, minor for a new feature, patch for a fix. Say so in the changelog when a file of `docs-kit/starter/shared/` changes. Commit, then merge the pull request when its CI is green.
 2. After the merge, run `docs-kit/tag` on the host, in this repository. It needs git, and gh with your login. Only an organization admin can create, move or delete a `kit-v*` tag (the tag ruleset `kit-tags`). The command:
    - reads the version of `docs-kit/package.json` on `origin/master`, and stops when the tag `kit-vX.Y.Z` exists;
-   - finds the last commit of `master` that changed `docs-kit/package.json` (the merge commit), and stops when its `docs-kit.yml` CI is not green;
+   - finds the commit of `master` that set the version (the merge commit of the release pull request; a later change of `docs-kit/package.json` does not count), and stops when its `docs-kit.yml` CI is not green;
    - asks before it pushes the tag (`--yes` does not ask);
-   - waits for the release run, then shows the release address and the caller line of a site: `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
+   - waits for the release run of this tag push, then shows the release address and the caller line of a site: `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`. When it cannot read the result of the run (for example an error of the GitHub API), it shows the address of the run and the caller line: look at the run.
 
    The tag push starts `.github/workflows/docs-kit-release.yml`. Its `release` job checks that the tag is the version of `docs-kit/package.json` and that the starter pins the release of the tag. Then it packs the kit, makes the release with the file `phalcon-docs-kit-X.Y.Z.tgz` and the notes of the version in `docs-kit/CHANGELOG.md`, and checks that the release cannot change. Its `check` job, which cannot write, compares the file at the release address with the packed file, and installs a new site from that address. If the run fails:
 
-   - in the `release` job, before the step `Make the release` (a wrong tag, a starter that pins another release, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag again;
+   - in the `release` job, before the step `Make the release` (a wrong tag, a starter that pins another release, no changelog section): there is no release. Delete the tag (`git push origin :refs/tags/kit-vX.Y.Z`, then `git tag -d kit-vX.Y.Z`), fix the cause in a pull request, then tag the merge commit of the fix by hand when its CI is green (`git push origin <commit>:refs/tags/kit-vX.Y.Z`): `docs-kit/tag` tags only the commit that set the version;
    - in the step `Make the release`, because the release can change (release immutability is off): delete the release and the tag, turn on release immutability, then tag again;
    - in the `check` job, because of the network: run the failed job again;
    - in the `check` job, because the file is not the packed file or a new site cannot install it: the release is bad. A release cannot change (release immutability): fix it with a new patch version.

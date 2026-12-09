@@ -1,8 +1,9 @@
 #!/bin/sh
-# Tag a kit release. The tag kit-v<version> goes to the last commit of master
-# that changed docs-kit/package.json, after the kit CI of that commit is green.
-# Then the script waits for the release run. Run it on the host, in the assets
-# repository: it needs git, and gh with the login of an organization admin.
+# Tag a kit release. The tag kit-v<version> goes to the commit of master that
+# set the version in docs-kit/package.json, after the kit CI of that commit is
+# green. Then the script waits for the release run. Run it on the host, in the
+# assets repository: it needs git, and gh with the login of an organization
+# admin.
 #
 #   docs-kit/tag [--yes]
 #
@@ -41,17 +42,25 @@ fail() {
     exit 1
 }
 
-# Print the id of the docs-kit-release.yml run of commit SHA. Wait for it: up
-# to TRIES tries, TAG_INTERVAL seconds apart (5 when not set).
+# Print the version in docs-kit/package.json of commit COMMIT. Print nothing
+# when the commit or the file is not there.
+file_version() {
+    git show "$1:docs-kit/package.json" 2>/dev/null |
+        sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1
+}
+
+# Print the id of the new docs-kit-release.yml run of commit SHA: a run that is
+# not in OLD (the ids before the push of the tag). Wait for it: up to TRIES
+# tries, TAG_INTERVAL seconds apart (5 when not set).
 release_run() {
     tries=0
     while [ "$tries" -lt "$TRIES" ]; do
-        id="$(gh run list --repo "$REPO" --workflow docs-kit-release.yml --commit "$1" \
-            --json databaseId --jq '.[].databaseId' | head -n 1)" || id=""
-        if [ -n "$id" ]; then
-            printf '%s\n' "$id"
-            return 0
-        fi
+        for id in $(release_runs "$1" 2>/dev/null || true); do
+            if ! printf '%s\n' "$2" | grep -qx "$id"; then
+                printf '%s\n' "$id"
+                return 0
+            fi
+        done
         sleep "${TAG_INTERVAL:-5}"
         tries=$((tries + 1))
     done
@@ -59,6 +68,54 @@ release_run() {
     return 1
 }
 
+# Print the ids of the docs-kit-release.yml runs of commit SHA, one on each
+# line.
+release_runs() {
+    gh run list --repo "$REPO" --workflow docs-kit-release.yml --commit "$1" \
+        --json databaseId --jq '.[].databaseId'
+}
+
+# Print the conclusion of the release run ID when it is completed. gh run watch
+# can stop on an API error, so the conclusion comes from gh run view. Up to
+# TRIES tries, TAG_INTERVAL seconds apart. Return 1 when the result cannot be
+# read.
+run_conclusion() {
+    tries=0
+    while [ "$tries" -lt "$TRIES" ]; do
+        gh run watch "$1" --repo "$REPO" >/dev/null 2>&1 || true
+        state="$(gh run view "$1" --repo "$REPO" --json status,conclusion \
+            --jq '.status + " " + .conclusion' 2>/dev/null)" || state=""
+        case "$state" in
+            "completed "?*)
+                printf '%s\n' "${state#completed }"
+                return 0
+                ;;
+        esac
+        sleep "${TAG_INTERVAL:-5}"
+        tries=$((tries + 1))
+    done
+
+    return 1
+}
+
+# Print the last commit of origin/master that changed the version in
+# docs-kit/package.json. A later change of the file (for example a dependency)
+# does not count. --first-parent: with a path, git log leaves out a merge
+# commit that is the same as one of its parents, and the tag goes to the merge
+# commit.
+version_commit() {
+    for commit in $(git rev-list --first-parent origin/master -- docs-kit/package.json); do
+        if [ "$(file_version "$commit")" != "$(file_version "$commit^1")" ]; then
+            printf '%s\n' "$commit"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Tag the release on origin, wait for the release run, and print the release
+# address and the caller line of a site.
 main() {
     yes=0
     for arg in "$@"; do
@@ -70,20 +127,19 @@ main() {
 
     cd "$(git rev-parse --show-toplevel)"
     git fetch -q origin master
-    version="$(git show origin/master:docs-kit/package.json |
-        sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1)"
+    version="$(file_version origin/master)"
     if [ -z "$version" ]; then
         fail "no version in docs-kit/package.json of origin/master"
     fi
     tag="kit-v$version"
-    if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+    remote="$(git ls-remote --tags origin "refs/tags/$tag")" || fail "cannot read the tags of origin"
+    if [ -n "$remote" ]; then
         fail "$tag has a tag already"
     fi
 
-    # --first-parent: with a path, git log leaves out a merge commit that is
-    # the same as one of its parents. The tag goes to the merge commit.
-    sha="$(git log -1 --first-parent --format=%H origin/master -- docs-kit/package.json)"
+    sha="$(version_commit)" || fail "no commit of origin/master sets the version $version"
     short="$(printf '%s' "$sha" | cut -c1-7)"
+    caller="uses: phalcon/assets/.github/workflows/docs-site.yml@$sha # $tag"
     check_ci "$sha"
 
     if [ "$yes" -eq 0 ]; then
@@ -96,19 +152,24 @@ main() {
         esac
     fi
 
+    old="$(release_runs "$sha")" || fail "cannot read the docs-kit-release.yml runs"
     git push -q origin "$sha:refs/tags/$tag"
     printf 'Pushed %s on %s. Waiting for the release run.\n' "$tag" "$short"
 
-    if ! id="$(release_run "$sha")"; then
+    if ! id="$(release_run "$sha" "$old")"; then
         fail "no docs-kit-release.yml run for $short. Follow README.md, \"Release a kit version\"."
     fi
-    if ! gh run watch "$id" --repo "$REPO" --exit-status >/dev/null; then
-        fail "the release run failed: https://github.com/$REPO/actions/runs/$id. Follow README.md, \"Release a kit version\"."
+    run="https://github.com/$REPO/actions/runs/$id"
+    if ! conclusion="$(run_conclusion "$id")"; then
+        fail "cannot read the result of the release run $run. Look at it: when it is green, the caller line of a site is: $caller"
+    fi
+    if [ "$conclusion" != success ]; then
+        fail "the release run is $conclusion: $run. Follow README.md, \"Release a kit version\"."
     fi
 
     printf 'Release: https://github.com/%s/releases/tag/%s\n' "$REPO" "$tag"
     printf 'The caller line of a site:\n'
-    printf '    uses: phalcon/assets/.github/workflows/docs-site.yml@%s # %s\n' "$sha" "$tag"
+    printf '    %s\n' "$caller"
 }
 
 main "$@"
