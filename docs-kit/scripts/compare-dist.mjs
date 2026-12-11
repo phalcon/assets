@@ -16,9 +16,8 @@
  * It prints the three lists, and the first changed lines of each changed text
  * file. It is a report: the exit code is 0.
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 /** A hashed asset of Astro: _astro/<name>.<hash>.<ext>. */
 const HASHED = /^(_astro\/.+)\.[A-Za-z0-9_-]{8}\.([A-Za-z0-9]+)$/;
@@ -120,8 +119,7 @@ export function report(baseline, candidate, result) {
   return lines;
 }
 
-// Real paths: in a site, node_modules/@phalcon/docs-kit is a link to the kit.
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (import.meta.main) {
   const [baseline, candidate] = process.argv.slice(2);
   if (!baseline || !candidate) {
     console.error("Usage: node scripts/compare-dist.mjs <baseline dist> <candidate dist>");

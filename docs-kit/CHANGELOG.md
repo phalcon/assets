@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Fixed
+
+- The scripts of the kit (`check-sites`, `compare-dist`, `release`, `release-notes`, `update`) run only as the main program (`import.meta.main`): an import of a script does not fail when the first argument of the process is not a file. [#250](https://github.com/phalcon/assets/issues/250)
+
 ## [2.3.0](https://github.com/phalcon/assets/releases/tag/kit-v2.3.0) (2026-12-11)
 
 ### Added

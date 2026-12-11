@@ -180,6 +180,6 @@ function main(args) {
   return results.every((result) => result.failed === null) ? 0 : 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2));
 }
