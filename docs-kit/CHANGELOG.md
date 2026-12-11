@@ -7,6 +7,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Fixed
 
 - `docs-kit cards` closes Chrome also when a card does not fit, and its stop message shows the measures with at most one decimal. [#246](https://github.com/phalcon/assets/issues/246)
+- `docs-kit/update puppeteer@X` stops before any write when the registry does not give X. With no package, a kit with no `config.puppeteer` gets a warning (not `undefined`), and the warning of a failed registry read has its cause. [#246](https://github.com/phalcon/assets/issues/246)
 
 ## [2.1.3](https://github.com/phalcon/assets/releases/tag/kit-v2.1.3) (2026-12-11)
 
