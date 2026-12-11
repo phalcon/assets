@@ -4,6 +4,10 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- `puppeteer` from `25.12.0` to `26.1.0` (Chrome 159). [#246](https://github.com/phalcon/assets/issues/246)
+
 ### Fixed
 
 - `docs-kit cards` closes Chrome also when a card does not fit, and its stop message shows the measures with at most one decimal. [#246](https://github.com/phalcon/assets/issues/246)

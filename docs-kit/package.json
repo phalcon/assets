@@ -10,7 +10,7 @@
     "docs-kit": "./bin/docs-kit.mjs"
   },
   "config": {
-    "puppeteer": "25.12.0"
+    "puppeteer": "26.1.0"
   },
   "files": [
     "bin",
