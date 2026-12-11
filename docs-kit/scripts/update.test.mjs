@@ -698,3 +698,16 @@ test("failureCause: the ERR_PNPM line, else stderr, else stdout, else no output"
   assert.equal(failureCause({ stdout: "\nonly stdout\n", stderr: "" }), "only stdout");
   assert.equal(failureCause({ stdout: "", stderr: "" }), "no output");
 });
+
+test("a readable lock with no entry of the key: no longer needed, nothing uses it", async () => {
+  // CROSS_SPAWN_LOCK is a pnpm 9.0 lock with a packages section and no css-what.
+  const { code, printed } = await runUpdate("update-overrides-unused", [], {
+    latest: "26.1.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": CROSS_SPAWN_LOCK },
+  });
+
+  assert.equal(code, 0, printed);
+  assert.ok(printed.includes("override css-what ^8.1.0 (information): no longer needed: nothing uses css-what"), printed);
+  assert.ok(!printed.includes("warning: cannot check override css-what"), printed);
+});
