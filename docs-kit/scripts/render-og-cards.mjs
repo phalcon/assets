@@ -20,7 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { stableVersion } from "../src/lib/versions.mjs";
-import { cardFits, cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
+import { cardFits, cardPage, fitMessage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
 import { loadSite } from "./site.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -68,30 +68,31 @@ export async function renderCards(siteRoot) {
   }
 
   const browser = await puppeteer.launch({ args: ["--no-sandbox"] });
-  const tab = await browser.newPage();
 
-  await tab.setViewport({ deviceScaleFactor: 1, height: 630, width: 1200 });
+  // Chrome closes also when a card does not fit, so that a caller that catches the error can exit.
+  try {
+    const tab = await browser.newPage();
 
-  for (const card of cards) {
-    const file = join(siteRoot, "dist", card.file);
+    await tab.setViewport({ deviceScaleFactor: 1, height: 630, width: 1200 });
 
-    await tab.setContent(cardPage(template, card, design, values.CARD), { waitUntil: "load" });
+    for (const card of cards) {
+      const file = join(siteRoot, "dist", card.file);
 
-    // The script of the template makes a long name smaller; at its smallest size the card must fit too.
-    const box = await tab.evaluate(() => window.cardBox());
+      await tab.setContent(cardPage(template, card, design, values.CARD), { waitUntil: "load" });
 
-    if (!cardFits(box)) {
-      throw new Error(
-        `${card.file}: the card does not fit (the name ${box.nameWidth}x${box.nameHeight}px at ${box.size}px; `
-          + `the pills end at ${box.pillsBottom}px, the address starts at ${box.addressTop}px)`,
-      );
+      // The script of the template makes a long name smaller; at its smallest size the card must fit too.
+      const box = await tab.evaluate(() => window.cardBox());
+
+      if (!cardFits(box)) {
+        throw new Error(fitMessage(card.file, box));
+      }
+
+      mkdirSync(dirname(file), { recursive: true });
+      await tab.screenshot({ path: file });
     }
-
-    mkdirSync(dirname(file), { recursive: true });
-    await tab.screenshot({ path: file });
+  } finally {
+    await browser.close();
   }
-
-  await browser.close();
 
   return cards.length;
 }

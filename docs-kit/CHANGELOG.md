@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Fixed
+
+- `docs-kit cards` closes Chrome also when a card does not fit, and its stop message shows the measures with at most one decimal. [#246](https://github.com/phalcon/assets/issues/246)
+
 ## [2.1.3](https://github.com/phalcon/assets/releases/tag/kit-v2.1.3) (2026-12-11)
 
 ### Added

@@ -86,10 +86,11 @@ The tools run in Docker:
   - `pnpm build`, `pnpm test`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`, `pnpm typecheck`.
 - The sites on the kit (`docs-kit/sites.json`), built and checked with the packed kit of the work tree: `docs-kit/run node scripts/check-sites.mjs [name]`.
 - The compare of two builds: `docs-kit/run node scripts/compare-dist.mjs /repo/<dist> /repo/<dist>`.
+- The render test of the social cards: it runs in the Puppeteer image of `config.puppeteer`, not with `docs-kit/run`. The `docker run` command is at the top of `docs-kit/tests/cards.render.mjs`.
 
 **CI.** `.github/workflows/docs-kit.yml` runs on a change of the kit, of the fixture or of the three docs workflows:
 
-- `kit`: the tests of the kit;
+- `kit`: the tests of the kit, and the render test of the social cards in the Puppeteer image of `config.puppeteer`;
 - `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
 - `sites`: each site of `sites.json`, built with the packed kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
 - `install`: a copy of the fixture builds, checks, type-checks and lints with the packed kit of the commit (`pnpm pack`: the file of a release), from a new lock into an empty store, as the CI of a site does. A file that the `files` list of `docs-kit/package.json` leaves out fails here (the `kit` and `fixture` jobs use the kit folder).

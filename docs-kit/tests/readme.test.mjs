@@ -69,3 +69,10 @@ test("the release uses docs-kit/release and docs-kit/tag, and names the pins of 
   assert.ok(release.includes("starter/new/package.json"), "the pin of the starter package");
   assert.ok(release.includes("starter/new/docs.yml"), "the pin of the starter caller");
 });
+
+test("the README names the render test of the social cards", () => {
+  const kit = section(read("../../README.md"), "#### The docs kit");
+
+  assert.ok(section(kit, "**Local commands.**").includes("docs-kit/tests/cards.render.mjs"), "the local command");
+  assert.ok(section(kit, "**CI.**").includes("render test"), "the kit job");
+});

@@ -118,6 +118,22 @@ export function cardFits(box) {
 }
 
 /**
+ * The stop message of a card that does not fit (cardFits is false). Each measure
+ * has at most one decimal.
+ *
+ * @param {string} file The file of the card in dist/ (og.png, og/<slug>.png).
+ * @param {{ addressTop: number, nameHeight: number, nameWidth: number, pillsBottom: number, size: number }} box
+ *   The measures of the card in px, as for cardFits.
+ * @returns {string}
+ */
+export function fitMessage(file, box) {
+  const px = (value) => Math.round(value * 10) / 10;
+
+  return `${file}: the card does not fit (the name ${px(box.nameWidth)}x${px(box.nameHeight)}px at ${px(box.size)}px; `
+    + `the pills end at ${px(box.pillsBottom)}px, the address starts at ${px(box.addressTop)}px)`;
+}
+
+/**
  * The page of a card: resources/og/card.html with the fit rule, the fields of
  * the card, the tokens and the falcon. A class name can break after each
  * backslash of its namespace.
