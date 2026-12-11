@@ -1,6 +1,6 @@
 {
   "name": "@phalcon/docs-kit",
-  "version": "2.1.3",
+  "version": "2.2.0",
   "description": "The shared base of the Phalcon documentation sites (Astro and nimbus-docs).",
   "license": "BSD-3-Clause",
   "private": true,
@@ -10,7 +10,7 @@
     "docs-kit": "./bin/docs-kit.mjs"
   },
   "config": {
-    "puppeteer": "25.12.0"
+    "puppeteer": "26.1.0"
   },
   "files": [
     "bin",

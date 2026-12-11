@@ -17,6 +17,7 @@ import {
   overrideLine,
   overrideSkip,
   overridesOf,
+  registryError,
   update,
   workspaceWithout,
 } from "./update.mjs";
@@ -155,6 +156,7 @@ async function runUpdate(name, args, options) {
     writeFileSync(join(repo, SCRATCH, "stale.txt"), "");
   }
 
+  const asked = [];
   const calls = [];
   const lines = [];
   const run = (command, commandArgs, cwd) => {
@@ -198,7 +200,8 @@ async function runUpdate(name, args, options) {
     repoRoot: repo,
     args,
     run,
-    latest: async () => {
+    latest: async (packageName) => {
+      asked.push(packageName);
       if (options.latestError !== undefined) {
         throw options.latestError;
       }
@@ -208,7 +211,7 @@ async function runUpdate(name, args, options) {
     print: (line) => lines.push(line),
   });
 
-  return { calls, code, printed: lines.join("\n"), repo };
+  return { asked, calls, code, printed: lines.join("\n"), repo };
 }
 
 test("the spec keeps its prefix, and the line rule", () => {
@@ -403,18 +406,60 @@ test("puppeteer with no config.puppeteer stops, and nothing is written", async (
   assert.deepEqual(calls, []);
 });
 
+test("puppeteer@X asks the registry for X before the write", async () => {
+  const { asked, code, printed, repo } = await runUpdate("update-puppeteer-named", ["puppeteer@26.1.0"], { latest: "26.1.0" });
+
+  assert.equal(code, 0, printed);
+  assert.deepEqual(asked, ["puppeteer@26.1.0"]);
+  assert.equal(JSON.parse(read(repo, "docs-kit/package.json")).config.puppeteer, "26.1.0");
+});
+
+test("puppeteer@X that the registry cannot give stops, and nothing is written", async () => {
+  const latestError = new Error(
+    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
+  );
+  const { calls, code, printed, repo } = await runUpdate("update-puppeteer-missing", ["puppeteer@99.0.0"], { latestError });
+
+  assert.equal(code, 1);
+  assert.match(printed, /cannot check puppeteer@99\.0\.0 in the registry: .*ERR_PNPM_PACKAGE_NOT_FOUND/);
+  assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
+  assert.deepEqual(calls, []);
+});
+
+test("puppeteer@X with another answer of the registry stops, and nothing is written", async () => {
+  const { calls, code, printed, repo } = await runUpdate("update-puppeteer-other", ["puppeteer@26.1.0"], { latest: "" });
+
+  assert.equal(code, 1);
+  assert.match(printed, /puppeteer 26\.1\.0 is not a version in the registry/);
+  assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
+  assert.deepEqual(calls, []);
+});
+
 test("no packages: the Puppeteer line after pnpm outdated", async () => {
   const { code, printed } = await runUpdate("update-none-puppeteer", [], { latest: "25.13.0" });
 
   assert.equal(code, 0, printed);
   assert.match(printed, /puppeteer \(information\): 25\.12\.0, newest 25\.13\.0/);
+  const outdated = printed.indexOf("astro  7.3.8  7.4.14");
+  assert.ok(outdated >= 0 && outdated < printed.indexOf("puppeteer (information):"), printed);
 });
 
-test("no packages and no newest Puppeteer: a warning, and the run goes on", async () => {
-  const { code, printed } = await runUpdate("update-none-offline", [], { latestError: new Error("offline") });
+test("no packages and no config.puppeteer: a warning, not undefined", async () => {
+  const packageText = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "dependencies": {}\n}\n';
+  const { asked, code, printed } = await runUpdate("update-none-no-config", [], { latest: "26.1.0", packageText });
 
   assert.equal(code, 0, printed);
-  assert.match(printed, /warning: cannot read the newest version of puppeteer/);
+  assert.match(printed, /warning: docs-kit\/package\.json has no config\.puppeteer/);
+  assert.doesNotMatch(printed, /undefined/);
+  assert.deepEqual(asked, []);
+});
+
+test("no packages and no newest Puppeteer: a warning with the cause, and the run goes on", async () => {
+  const latestError = new Error("cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL");
+  const { code, printed } = await runUpdate("update-none-offline", [], { latestError });
+
+  assert.equal(code, 0, printed);
+  assert.ok(printed.includes("warning: cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL"), printed);
   assert.match(printed, /Changed files:/);
 });
 
@@ -582,4 +627,13 @@ test("a run with names, or no overrides block: no override line and no resolve",
     assert.doesNotMatch(printed, /override /);
     assert.deepEqual(resolves(calls), []);
   }
+});
+
+test("a failed registry read keeps the cause that pnpm writes to stdout", () => {
+  const result = { status: 1, stdout: "[ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0\n", stderr: "" };
+
+  assert.equal(
+    registryError("puppeteer@99.0.0", result).message,
+    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
+  );
 });

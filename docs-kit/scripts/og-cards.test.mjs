@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardFits, cardPage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
+import { cardFits, cardPage, fitMessage, pageCards, pageSlug, pageTitle, siteCard } from "./og-cards.mjs";
 
 /** The card texts of a site (CARD of src/lib/site.mjs). */
 const CARD = {
@@ -120,4 +120,13 @@ test("cardPage puts the fit rule into the page, and the rule works there", () =>
 
   assert.equal(rule(FITS), true);
   assert.equal(rule({ ...FITS, pillsBottom: 531 }), false);
+});
+
+test("the stop message of a card shows the measures with at most one decimal", () => {
+  const box = { addressTop: 560, nameHeight: 303.59375, nameWidth: 600, pillsBottom: 534.671875, size: 56 };
+
+  assert.equal(
+    fitMessage("og/long.png", box),
+    "og/long.png: the card does not fit (the name 600x303.6px at 56px; the pills end at 534.7px, the address starts at 560px)",
+  );
 });

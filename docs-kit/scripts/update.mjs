@@ -421,6 +421,18 @@ function parseRequest(args) {
 }
 
 /**
+ * The error of a failed registry read (`pnpm view <name> version`). pnpm writes its errors to stdout, so the cause is
+ * the text of stderr, else the text of stdout.
+ *
+ * @param {string} name The package, or the package and its version (`puppeteer@26.1.0`).
+ * @param {{ status: number, stdout: string, stderr: string }} result The result of the command.
+ * @returns {Error}
+ */
+export function registryError(name, result) {
+  return new Error(`cannot read the newest version of ${name}: ${result.stderr.trim() || result.stdout.trim()}`);
+}
+
+/**
  * Update the kit (the steps at the top of this file).
  *
  * @param {{ repoRoot: string, args: string[], run: Function, latest: Function, print: Function }} options
@@ -457,6 +469,22 @@ export async function update({ repoRoot, args, run, latest, print }) {
       );
 
       return 1;
+    }
+    if (name === PUPPETEER && version !== null) {
+      // No install uses the Puppeteer version, so the registry is the only check before the write.
+      let known;
+      try {
+        known = await latest(`${PUPPETEER}@${version}`);
+      } catch (error) {
+        print(`cannot check ${PUPPETEER}@${version} in the registry: ${error.message}`);
+
+        return 1;
+      }
+      if (known !== version) {
+        print(`${PUPPETEER} ${version} is not a version in the registry`);
+
+        return 1;
+      }
     }
     const target = version ?? (await latest(name));
     if (version === null && isNewLine(oldSpec, target)) {
@@ -545,10 +573,15 @@ export async function update({ repoRoot, args, run, latest, print }) {
   if (request.packages.length === 0 && !request.reviewed) {
     print("pnpm outdated (information):");
     print(listing("pnpm outdated", run("pnpm", ["outdated"], kit)));
-    try {
-      print(`puppeteer (information): ${kitPackage.config?.puppeteer}, newest ${await latest(PUPPETEER)}`);
-    } catch {
-      print("warning: cannot read the newest version of puppeteer");
+    const puppeteerVersion = kitPackage.config?.puppeteer;
+    if (puppeteerVersion === undefined) {
+      print("warning: docs-kit/package.json has no config.puppeteer");
+    } else {
+      try {
+        print(`puppeteer (information): ${puppeteerVersion}, newest ${await latest(PUPPETEER)}`);
+      } catch (error) {
+        print(`warning: ${error.message}`);
+      }
     }
     const workspaceFile = join(kit, "pnpm-workspace.yaml");
     if (existsSync(workspaceFile)) {
@@ -596,7 +629,7 @@ async function main(args) {
   const latest = async (name) => {
     const result = run("pnpm", ["view", name, "version"], join(REPO, "docs-kit"));
     if (result.status !== 0) {
-      throw new Error(`cannot read the newest version of ${name}: ${result.stderr.trim()}`);
+      throw registryError(name, result);
     }
 
     return result.stdout.trim();

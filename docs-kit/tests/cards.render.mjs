@@ -10,9 +10,11 @@
 //
 // The name is not *.test.mjs: `pnpm test` runs in an image with no Chrome.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { cardPage } from "../scripts/og-cards.mjs";
 
@@ -35,8 +37,13 @@ const DESIGN = {
 /** The widest name in px: the text column beside the falcon. */
 const NAME_WIDTH = 600;
 
+/** The site of the stop test: a copy of the fixture site with one page title that cannot fit. */
+const STOP_SITE = new URL("../../.tmp/og/stop-site/", import.meta.url);
+
+/** The card layout of the kit: resources/og/card.html, the file that scripts/render-og-cards.mjs reads. */
 const TEMPLATE = readFileSync(new URL("../resources/og/card.html", import.meta.url), "utf8");
 
+/** One Chrome and one tab for the measure tests: before() opens them, and after() closes Chrome. */
 let browser;
 let tab;
 
@@ -90,6 +97,8 @@ test("a long site title: all the text is above the address line", async () => {
   assert.ok(box.nameWidth <= NAME_WIDTH, `the name is ${box.nameWidth}px wide`);
 });
 
+// A guard, not a regression test: the old template (before the card-fit change, #236) also passes it. The first test
+// is the regression test: the old template fails it.
 test("a long page title with no tagline: all the text is above the address line", async () => {
   const box = await measure({
     address: "cop.phalcon.io/latest/flags",
@@ -108,4 +117,43 @@ test("a short site title keeps 96px", async () => {
   });
 
   assert.equal(box.size, 96);
+});
+
+test("a card that cannot fit stops the render, and the caller exits", () => {
+  const fixture = new URL("../../docs-kit-fixture/docs/", import.meta.url);
+  const inSite = (path) => fileURLToPath(new URL(path, STOP_SITE));
+  const site = fileURLToPath(STOP_SITE);
+
+  rmSync(site, { force: true, recursive: true });
+  try {
+    mkdirSync(inSite("src/lib"), { recursive: true });
+    mkdirSync(inSite("src/styles"), { recursive: true });
+    cpSync(new URL("src/lib/site.mjs", fixture), inSite("src/lib/site.mjs"));
+    cpSync(new URL("src/styles/tokens.css", fixture), inSite("src/styles/tokens.css"));
+    cpSync(new URL("src/content/docs-1.0/", fixture), inSite("src/content/docs-1.0/"), { recursive: true });
+    writeFileSync(inSite("src/versions.generated.mjs"), 'export const versions = ["1.0"];\nexport const sidebars = {};\n');
+    writeFileSync(inSite("src/content/docs-1.0/too-long.md"), `---\ntitle: "${Array(60).fill("Options").join(" ")}"\n---\n`);
+
+    // The caller catches the error of the render. It exits only when the render closes its Chrome.
+    const render = new URL("../scripts/render-og-cards.mjs", import.meta.url).href;
+    const script = `import { renderCards } from ${JSON.stringify(render)};
+try {
+  console.log("rendered " + (await renderCards(${JSON.stringify(site)})));
+} catch (error) {
+  console.log(error.message);
+}`;
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      env: process.env,
+      timeout: 60_000,
+    });
+
+    // When the time ends, spawnSync stops the caller and gives ETIMEDOUT. Puppeteer closes Chrome on that signal, so
+    // the exit code and the signal of the caller do not show it.
+    assert.equal(result.error?.code, undefined, "the caller exits: Chrome of the render is closed");
+    assert.match(result.stdout, /og\/too-long\.png: the card does not fit/, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stdout, /\d\.\d{2,}px/);
+  } finally {
+    rmSync(site, { force: true, recursive: true });
+  }
 });
