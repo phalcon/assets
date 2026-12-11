@@ -52,6 +52,15 @@ test("the README tells what to do with an override line", () => {
   assert.ok(update.includes("the root `package.json`"), "the override of the assets site");
 });
 
+test("the README tells to check the locks after the removal of an override", () => {
+  // The check resolves with no lock; after the removal, a locked old parent can bring back the old version.
+  const update = section(read("../../README.md"), "**Update the kit dependencies and nimbus-docs.**");
+
+  assert.ok(update.includes("docs-kit/run --in . npm install"), "the root lock after the removal");
+  assert.ok(update.includes("below the old floor"), "the check of the locks after the removal");
+  assert.ok(update.includes("or keep the override"), "what to do when a lock has an old version");
+});
+
 test("the release uses docs-kit/release and docs-kit/tag, and names the pins of the starter", () => {
   const release = section(read("../../README.md"), "**Release a kit version.**");
 
