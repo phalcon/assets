@@ -11,6 +11,9 @@
  * `## [6.0.0](url) (date)`, its groups are `### Added`), and the old format
  * (`# [4.0.0](url) (date)`, `## Added`, `# 0.2.6`). The values of a site are
  * in src/lib/site.mjs of the site.
+ *
+ * `docs-kit test` checks the format of each changelog file with
+ * `formatProblems()`: a heading that the pages cannot read is a problem.
  */
 
 import { sortVersions } from "./register-versions.mjs";
@@ -140,6 +143,76 @@ export function releases(text, file) {
     lines: withoutEmptyGroups([{ line: release.heading, code: false }, ...fromLevel3(release.lines)]),
     definitions,
   }));
+}
+
+/** The first line of a changelog file, and the start of its third line. */
+const TITLE = "# Changelog";
+const SENTENCE = "All notable changes are documented here.";
+
+/** A reference in parentheses at the end of a line: `([#12](url))`, `([#1](a), [#2](b))`. */
+const REFERENCE_AT_END = /\(\[[^\]]+\]\([^)]+\)(?:, ?\[[^\]]+\]\([^)]+\))*\):?$/;
+
+/** The text with each special character of a regular expression escaped. */
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The format of phalcon, cphalcon and crest: the title and the sentence first, no other first-level heading, each
+ * second-level heading `## [Unreleased]` or `## [X.Y.Z](<repository>/releases/tag/vX.Y.Z) (YYYY-MM-DD)`, no
+ * reference in parentheses at the end of a line, and the link of [Unreleased] only with its heading. The lines in a
+ * code block do not count.
+ *
+ * @param {string} text The content of a changelog file.
+ * @param {string} file The path of the file, from the root of the repository.
+ * @param {{ repository: string, branch: string }} site The address of the repository and its branch.
+ * @returns {string[]} The problems, in the order of the file. The problems of the link of [Unreleased] come last.
+ */
+export function formatProblems(text, file, site) {
+  const lines = withFences(text.split("\n").map((line) => line.replace(/\r$/, "")));
+  const release = new RegExp(
+    `^## (?:\\[Unreleased\\]|\\[(\\d+\\.\\d+\\.\\d+)\\]\\(${escaped(site.repository)}/releases/tag/v\\1\\) \\(\\d{4}-\\d{2}-\\d{2}\\))$`,
+  );
+  const link = `[Unreleased]: ${site.repository}/commits/${site.branch}`;
+  const problems = [];
+
+  if (lines[0].line !== TITLE || lines[1]?.line !== "" || !lines[2]?.line.startsWith(SENTENCE)) {
+    problems.push(`${file}: the file does not start with "${TITLE}", a blank line and "${SENTENCE}"`);
+  }
+
+  for (const [index, { line, code }] of lines.entries()) {
+    const where = `${file}:${index + 1}`;
+
+    if (code) {
+      continue;
+    }
+
+    if (index > 0 && line.startsWith("# ")) {
+      problems.push(`${where}: a first-level heading after the title: ${line}`);
+    }
+
+    if (line.startsWith("## ") && !release.test(line)) {
+      problems.push(
+        `${where}: a second-level heading that is not "## [Unreleased]" or "## [X.Y.Z](${site.repository}/releases/tag/vX.Y.Z) (YYYY-MM-DD)": ${line}`,
+      );
+    }
+
+    if (REFERENCE_AT_END.test(line)) {
+      problems.push(`${where}: an entry ends with a reference in parentheses: ${line}`);
+    }
+  }
+
+  const plainLines = lines.filter(({ code }) => !code).map(({ line }) => line);
+  const heading = plainLines.includes("## [Unreleased]");
+  const linked = plainLines.includes(link);
+
+  if (linked && !heading) {
+    problems.push(`${file}: the link "${link}" is there without the heading "## [Unreleased]"`);
+  }
+
+  if (heading && !linked) {
+    problems.push(`${file}: the heading "## [Unreleased]" has no link "${link}"`);
+  }
+
+  return problems;
 }
 
 /**

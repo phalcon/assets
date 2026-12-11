@@ -53,6 +53,12 @@ The repository root has `CHANGELOG.md` (the text of the changelog pages), the li
 `starter/new/gitignore.txt` in `.gitignore`, and the caller of the shared docs workflow,
 `.github/workflows/docs.yml`, pinned to the commit of the same kit tag as `docs/package.json`.
 
+`docs-kit test` checks the format of each changelog file: `# Changelog`, a blank line and "All
+notable changes are documented here." first; no other first-level heading; each second-level
+heading `## [Unreleased]` or `## [X.Y.Z](<repository>/releases/tag/vX.Y.Z) (YYYY-MM-DD)`; no
+reference in parentheses at the end of an entry; the line `[Unreleased]: <repository>/commits/<branch>`
+only with its heading. `<repository>` and `<branch>` are the `CHANGELOG` values of the site.
+
 ## The values: `src/lib/site.mjs`
 
 | Value | What it is |
