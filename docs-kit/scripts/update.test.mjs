@@ -1,15 +1,85 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { workFolder } from "../tests/support.mjs";
-import { changelogWithMoves, isNewLine, newSpec, nimbusReview, outdatedSummary, update } from "./update.mjs";
+import {
+  atLeast,
+  changelogWithMoves,
+  isNewLine,
+  lockUsers,
+  lockVersions,
+  newSpec,
+  nimbusReview,
+  outdatedSummary,
+  overrideFloor,
+  overrideLine,
+  overrideSkip,
+  overridesOf,
+  update,
+  workspaceWithout,
+} from "./update.mjs";
 
 /** The call that reads the changes in the kit folders before the first write. */
 const BEFORE = "git status --porcelain -- docs-kit docs-kit-fixture";
 
 const CHANGELOG = "# Changelog\n\n## [2.0.0](https://github.com/phalcon/assets/releases/tag/kit-v2.0.0) (2026-12-05)\n\n- Old.\n";
+
+/** A lock without the cross-spawn override: nimbus-docs uses cross-spawn 7.0.6. */
+const CROSS_SPAWN_LOCK = `lockfileVersion: '9.0'
+
+packages:
+
+  cross-spawn@7.0.6:
+    resolution: {integrity: sha512-e}
+
+snapshots:
+
+  '@cloudflare/nimbus-docs@0.20.2(astro@7.5.0)':
+    dependencies:
+      cross-spawn: 7.0.6
+
+  cross-spawn@7.0.6: {}
+`;
+
+/** A lock without the css-what override, with the shapes of a real pnpm lock (quotes, peer suffixes). */
+const LOCK = `lockfileVersion: '9.0'
+
+packages:
+
+  css-select@6.0.0:
+    resolution: {integrity: sha512-a}
+
+  css-what@7.0.0:
+    resolution: {integrity: sha512-b}
+
+  css-what@8.1.0:
+    resolution: {integrity: sha512-c}
+
+  css-what-extra@1.0.0:
+    resolution: {integrity: sha512-d}
+
+snapshots:
+
+  css-select@6.0.0:
+    dependencies:
+      css-what: 7.0.0
+
+  css-what@7.0.0: {}
+
+  css-what@8.1.0: {}
+
+  '@cloudflare/nimbus-docs@0.20.2(@types/node@24.19.4)(astro@7.5.0(jiti@2.7.0))':
+    optionalDependencies:
+      css-what: 8.1.0
+
+  svgo@4.1.0:
+    dependencies:
+      css-select: 6.0.0
+      css-what: 7.0.0(postcss@8.5.0)
+`;
+
 /** The shape of the real migrate report of nimbus-docs 0.20.2 (migrate --dry-run --json). */
 const MIGRATE_OPTIONAL = {
   status: "passed",
@@ -39,6 +109,14 @@ const OUTDATED = {
 
 const PACKAGE = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "config": {\n    "puppeteer": "25.12.0"\n  },\n  "dependencies": {\n    "@cloudflare/nimbus-docs": "0.20.0",\n    "astro": "~7.3.8"\n  }\n}\n';
 
+/** The scratch folder of the override check, from the root of the repository copy. */
+const SCRATCH = ".tmp/override-check";
+
+/** A pnpm-workspace.yaml with two overrides. */
+const WORKSPACE =
+  "packages: []\noverrides:\n  # Remove when nimbus-docs allows cross-spawn 7.1.1 or later.\n  cross-spawn: ^7.1.1\n" +
+  "  # Remove when svgo allows css-what 8.1.0 or later.\n  css-what: ^8.1.0\n";
+
 /** The name of a recorded call: "fixture " for the fixture folder, then the command without "pnpm exec". */
 function callName({ command, args, cwd }) {
   const where = cwd.endsWith("docs-kit-fixture/docs") ? "fixture " : "";
@@ -57,8 +135,11 @@ function read(repo, file) {
  * @param {string} name The work folder.
  * @param {string[]} args The arguments of docs-kit/update.
  * @param {{ latest?: string, latestError?: Error, migrate?: object, fail?: string|string[], dirty?: string,
- *   packageText?: string }} options The newest version (or the error of its read), the migrate report, the names of
- *   the calls that fail, the changes in the kit folders before the run, and the text of docs-kit/package.json.
+ *   packageText?: string, workspaceText?: string, scratchLocks?: Object<string, string>, staleScratch?: boolean }}
+ *   options The newest version (or the error of its read), the migrate report, the names of the calls that fail, the
+ *   changes in the kit folders before the run, the text of docs-kit/package.json, the text of
+ *   docs-kit/pnpm-workspace.yaml, the lock of the override check for each override key, and a file left in the
+ *   scratch folder by an earlier run.
  */
 async function runUpdate(name, args, options) {
   const repo = workFolder(name);
@@ -66,6 +147,13 @@ async function runUpdate(name, args, options) {
   mkdirSync(join(repo, "docs-kit-fixture/docs"), { recursive: true });
   writeFileSync(join(repo, "docs-kit/package.json"), options.packageText ?? PACKAGE);
   writeFileSync(join(repo, "docs-kit/CHANGELOG.md"), CHANGELOG);
+  if (options.workspaceText !== undefined) {
+    writeFileSync(join(repo, "docs-kit/pnpm-workspace.yaml"), options.workspaceText);
+  }
+  if (options.staleScratch) {
+    mkdirSync(join(repo, SCRATCH), { recursive: true });
+    writeFileSync(join(repo, SCRATCH, "stale.txt"), "");
+  }
 
   const calls = [];
   const lines = [];
@@ -75,6 +163,18 @@ async function runUpdate(name, args, options) {
     const called = callName(call);
     if ([].concat(options.fail ?? []).includes(called)) {
       return { status: 1, stdout: "", stderr: "ERR_PNPM_NO_MATCHING_VERSION\n" };
+    }
+    if (called === "pnpm install --lockfile-only" && cwd.endsWith(SCRATCH)) {
+      // The resolve without one override: write the lock of the override that the scratch file does not have.
+      call.workspace = readFileSync(join(cwd, "pnpm-workspace.yaml"), "utf8");
+      call.files = readdirSync(cwd).sort();
+      const keys = overridesOf(call.workspace).map(({ key }) => key);
+      const missing = Object.keys(options.scratchLocks ?? {}).find((key) => !keys.includes(key));
+      if (missing !== undefined) {
+        writeFileSync(join(cwd, "pnpm-lock.yaml"), options.scratchLocks[missing]);
+      }
+
+      return { status: 0, stdout: "", stderr: "" };
     }
     if (called === "nimbus-docs migrate --dry-run --json") {
       const report = options.migrate ?? MIGRATE_OPTIONAL;
@@ -316,4 +416,170 @@ test("no packages and no newest Puppeteer: a warning, and the run goes on", asyn
   assert.equal(code, 0, printed);
   assert.match(printed, /warning: cannot read the newest version of puppeteer/);
   assert.match(printed, /Changed files:/);
+});
+
+/** The text that tells where to remove an override that is no longer needed. */
+const REMOVE = "Remove it from the three pnpm-workspace.yaml files and the root package.json.";
+
+/** The calls of the override check. */
+const resolves = (calls) => calls.filter((call) => callName(call) === "pnpm install --lockfile-only");
+
+test("overridesOf reads the keys, the specs without quotes, and the comment lines above each entry", () => {
+  const text = [
+    "packages: []",
+    "# above the block",
+    "overrides:",
+    "  # why a",
+    "  # Remove when a.",
+    "  a: ^1.2.3",
+    "  'b': \"2.0.0\"",
+    "  # Remove when c.",
+    '  "@scope/c": ">=3.0.0"',
+    "other: x",
+    "",
+  ].join("\n");
+
+  assert.deepEqual(overridesOf(text), [
+    { key: "a", spec: "^1.2.3", comment: ["why a", "Remove when a."] },
+    { key: "b", spec: "2.0.0", comment: [] },
+    { key: "@scope/c", spec: ">=3.0.0", comment: ["Remove when c."] },
+  ]);
+  assert.deepEqual(overridesOf("packages: []\n"), []);
+});
+
+test("overrideFloor reads X.Y.Z, ^, ~ and >=, and atLeast compares three numbers", () => {
+  for (const spec of ["^8.1.0", "~8.1.0", "8.1.0", ">=8.1.0", ">= 8.1.0"]) {
+    assert.equal(overrideFloor(spec), "8.1.0", spec);
+  }
+  for (const spec of ["latest", "^8", "1.x"]) {
+    assert.equal(overrideFloor(spec), null, spec);
+  }
+  assert.equal(atLeast("8.1.0", "8.1.0"), true);
+  assert.equal(atLeast("8.10.0", "8.9.0"), true);
+  assert.equal(atLeast("8.1.0-beta.1", "8.1.0"), true);
+  assert.equal(atLeast("7.0.0", "8.1.0"), false);
+  assert.equal(atLeast("8.0.9", "8.1.0"), false);
+});
+
+test("overrideSkip: a key that is not a package name, and a spec with no version", () => {
+  assert.equal(overrideSkip({ key: "a>b", spec: "^1.0.0" }), "the key is not a package name");
+  assert.equal(overrideSkip({ key: "name@1", spec: "^1.0.0" }), "the key is not a package name");
+  assert.equal(overrideSkip({ key: "x", spec: "latest" }), "no version in the spec");
+  assert.equal(overrideSkip({ key: "@scope/name", spec: "^1.0.0" }), null);
+});
+
+test("lockVersions and lockUsers read the packages and the snapshots of a pnpm lock", () => {
+  assert.deepEqual(lockVersions(LOCK, "css-what"), ["7.0.0", "8.1.0"]);
+  assert.deepEqual(lockVersions(LOCK, "css"), []);
+  assert.deepEqual(lockVersions(LOCK, "left-pad"), []);
+  assert.deepEqual(lockUsers(LOCK, "css-what", "7.0.0"), ["css-select 6.0.0", "svgo 4.1.0"]);
+  assert.deepEqual(lockUsers(LOCK, "css-what", "8.1.0"), ["@cloudflare/nimbus-docs 0.20.2"]);
+});
+
+test("workspaceWithout removes one entry, and the overrides line when no entry is left", () => {
+  const two = workspaceWithout("packages: []\noverrides:\n  a: ^1.0.0\n  b: ^2.0.0\n", "a");
+  assert.deepEqual(overridesOf(two), [{ key: "b", spec: "^2.0.0", comment: [] }]);
+
+  const none = workspaceWithout("packages: []\noverrides:\n  a: ^1.0.0\n", "a");
+  assert.doesNotMatch(none, /^overrides:/m);
+  assert.match(none, /^packages: \[\]$/m);
+});
+
+test("overrideLine: still needed lists the versions below the floor and their users", () => {
+  assert.equal(
+    overrideLine({ key: "css-what", spec: "^8.1.0" }, LOCK),
+    "override css-what ^8.1.0 (information): still needed: without it, css-what 7.0.0 (css-select 6.0.0, svgo 4.1.0)",
+  );
+});
+
+test("overrideLine: no longer needed, and nothing uses it", () => {
+  assert.equal(
+    overrideLine({ key: "css-what", spec: ">=7.0.0" }, LOCK),
+    `override css-what >=7.0.0 (information): no longer needed: without it, css-what 7.0.0, 8.1.0. ${REMOVE}`,
+  );
+  assert.equal(
+    overrideLine({ key: "left-pad", spec: "^1.3.0" }, LOCK),
+    `override left-pad ^1.3.0 (information): no longer needed: nothing uses left-pad. ${REMOVE}`,
+  );
+});
+
+test("no packages: one override line after the Puppeteer line for each override, in the order of the file", async () => {
+  const { code, printed } = await runUpdate("update-overrides", [], {
+    latest: "25.13.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": LOCK },
+  });
+
+  assert.equal(code, 0, printed);
+  const puppeteer = printed.indexOf("puppeteer (information): 25.12.0, newest 25.13.0");
+  const crossSpawn = printed.indexOf(
+    "override cross-spawn ^7.1.1 (information): still needed: without it, cross-spawn 7.0.6 (@cloudflare/nimbus-docs 0.20.2)",
+  );
+  const cssWhat = printed.indexOf(
+    "override css-what ^8.1.0 (information): still needed: without it, css-what 7.0.0 (css-select 6.0.0, svgo 4.1.0)",
+  );
+  const changed = printed.indexOf("Changed files:");
+  assert.ok(puppeteer >= 0 && puppeteer < crossSpawn, printed);
+  assert.ok(crossSpawn < cssWhat, printed);
+  assert.ok(cssWhat < changed, printed);
+});
+
+test("the check resolves in a new .tmp/override-check without that one override, deletes the folder, and changes no kit file", async () => {
+  const { calls, code, printed, repo } = await runUpdate("update-overrides-scratch", [], {
+    latest: "25.13.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": LOCK },
+    staleScratch: true,
+  });
+
+  assert.equal(code, 0, printed);
+  const [first, second] = resolves(calls);
+  assert.deepEqual(first.files, ["package.json", "pnpm-workspace.yaml"]);
+  assert.deepEqual(second.files, ["package.json", "pnpm-workspace.yaml"]);
+  assert.deepEqual(
+    overridesOf(first.workspace).map(({ key }) => key),
+    ["css-what"],
+  );
+  assert.deepEqual(
+    overridesOf(second.workspace).map(({ key }) => key),
+    ["cross-spawn"],
+  );
+  assert.equal(existsSync(join(repo, SCRATCH)), false);
+  assert.equal(read(repo, "docs-kit/pnpm-workspace.yaml"), WORKSPACE);
+  assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
+});
+
+test("a resolve that fails: a warning, and the run goes on", async () => {
+  const { code, printed, repo } = await runUpdate("update-overrides-offline", [], {
+    latest: "25.13.0",
+    workspaceText: "packages: []\noverrides:\n  css-what: ^8.1.0\n",
+    fail: "pnpm install --lockfile-only",
+  });
+
+  assert.equal(code, 0, printed);
+  const warning = printed.indexOf("warning: cannot check override css-what: ERR_PNPM_NO_MATCHING_VERSION");
+  assert.ok(warning >= 0 && warning < printed.indexOf("Changed files:"), printed);
+  assert.equal(existsSync(join(repo, SCRATCH)), false);
+});
+
+test("a key that is not a package name: not checked, and no resolve", async () => {
+  const { calls, code, printed } = await runUpdate("update-overrides-selector", [], {
+    latest: "25.13.0",
+    workspaceText: 'packages: []\noverrides:\n  "a>b": ^1.0.0\n',
+  });
+
+  assert.equal(code, 0, printed);
+  assert.match(printed, /override a>b \^1\.0\.0 \(information\): not checked: the key is not a package name/);
+  assert.deepEqual(resolves(calls), []);
+});
+
+test("a run with names, or no overrides block: no override line and no resolve", async () => {
+  const named = await runUpdate("update-overrides-named", ["astro"], { latest: "7.4.14", workspaceText: WORKSPACE });
+  const none = await runUpdate("update-overrides-none", [], { latest: "25.13.0" });
+
+  for (const { calls, code, printed } of [named, none]) {
+    assert.equal(code, 0, printed);
+    assert.doesNotMatch(printed, /override /);
+    assert.deepEqual(resolves(calls), []);
+  }
 });

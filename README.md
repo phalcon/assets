@@ -104,7 +104,13 @@ The tools run in Docker:
 
    `docs-kit/update puppeteer` moves `config.puppeteer` of `docs-kit/package.json` in the same way. It is the version of the Puppeteer image that renders the social cards, and both workflows read it.
 
-   With no package, it installs the kit and the fixture, and shows `pnpm outdated` and the newest Puppeteer (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
+   With no package, it installs the kit and the fixture, and shows `pnpm outdated`, the newest Puppeteer and one line for each override of `docs-kit/pnpm-workspace.yaml` (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
+
+   An override line says `still needed` (the versions without the override, and the packages that use them) or `no longer needed`. Each override has a comment that says when to remove it. The check resolves a new lock without the override, with no old lock, in `.tmp/override-check/`, and changes no kit file. Thus `no longer needed` means that the newest versions of the packages that use it accept the fixed version; a lock of yours can still have an older one. For `no longer needed`:
+   - remove the override and its comment from the three `pnpm-workspace.yaml` files (`docs-kit/`, `docs-kit/starter/shared/`, `docs-kit-fixture/docs/`), and from the root `package.json` if it is there;
+   - run `docs-kit/update`, and `docs-kit/run --in . npm install` for the root `package.json`;
+   - make sure that no lock has the package below the old floor: `grep -o -E '<package>@[0-9.]+' docs-kit/pnpm-lock.yaml docs-kit-fixture/docs/pnpm-lock.yaml`, and `jq -r '.packages | to_entries[] | select(.key | endswith("node_modules/<package>")) | .value.version' package-lock.json`. If a lock has an older version, update the package that uses it (the last `still needed` line names it), or keep the override;
+   - release a patch.
 2. For a nimbus-docs move, it runs `nimbus-docs migrate --dry-run`:
    - with no migration and no required review, it records the version in `docs-kit/nimbus.json` (`migrate --yes`), and adds the optional reviews to the changelog line;
    - else it stops before the fixture. Read the reviews (`docs-kit/run pnpm exec nimbus-docs migrate --dry-run`) and make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`. Then `docs-kit/update --reviewed` records the version and installs the fixture.

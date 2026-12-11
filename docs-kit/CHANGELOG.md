@@ -2,6 +2,16 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [2.1.3](https://github.com/phalcon/assets/releases/tag/kit-v2.1.3) (2026-12-11)
+
+### Added
+
+- `docs-kit/update` with no package shows one line for each pnpm override of `docs-kit/pnpm-workspace.yaml`: `still needed` (the versions without the override, and the packages that use them) or `no longer needed` (remove it). It resolves a lock without the override in `.tmp/override-check/` of the repository, and changes no kit file. [#244](https://github.com/phalcon/assets/issues/244)
+
+### Security
+
+- A pnpm override `css-what: ^8.1.0` in `docs-kit/pnpm-workspace.yaml`, `docs-kit/starter/shared/pnpm-workspace.yaml` (`docs-kit sync` writes it into each site) and the fixture. svgo 4.1.0 (Astro) allows only css-what `^7`, and 8.1.0 has the fix of GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Each override now has a comment that says when to remove it. [#244](https://github.com/phalcon/assets/issues/244)
+
 ## [2.1.2](https://github.com/phalcon/assets/releases/tag/kit-v2.1.2) (2026-12-11)
 
 ### Changed
