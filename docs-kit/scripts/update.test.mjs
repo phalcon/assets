@@ -637,3 +637,45 @@ test("a failed registry read keeps the cause that pnpm writes to stdout", () => 
     "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
   );
 });
+
+test("overridesOf reads a spec with a comment at the end of the line", () => {
+  assert.deepEqual(overridesOf('overrides:\n  a: ^1.0.0 # why\n  b: "^2.0.0" # why\n'), [
+    { key: "a", spec: "^1.0.0", comment: [] },
+    { key: "b", spec: "^2.0.0", comment: [] },
+  ]);
+});
+
+test("a lock that the check cannot read gives a warning, not no longer needed", async () => {
+  const { code, printed } = await runUpdate("update-overrides-unreadable", [], {
+    latest: "26.1.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": "" },
+  });
+
+  assert.equal(code, 0, printed);
+  assert.ok(
+    printed.includes("warning: cannot check override css-what: the lock is not a pnpm lock of version 9.0 with a packages section"),
+    printed,
+  );
+  assert.ok(!printed.includes("override css-what ^8.1.0 (information): no longer needed"), printed);
+});
+
+test("an empty line in the overrides block: the read goes on, and the comment starts again", () => {
+  assert.deepEqual(overridesOf("overrides:\n  # Remove when a.\n  a: ^1.0.0\n\n  # Remove when b.\n  b: ^2.0.0\n"), [
+    { key: "a", spec: "^1.0.0", comment: ["Remove when a."] },
+    { key: "b", spec: "^2.0.0", comment: ["Remove when b."] },
+  ]);
+});
+
+test("an error of the check becomes the warning, and the run goes on", async () => {
+  // The check of css-what writes no lock, so the read of the lock throws.
+  const { code, printed } = await runUpdate("update-overrides-error", [], {
+    latest: "26.1.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK },
+  });
+
+  assert.equal(code, 0, printed);
+  assert.match(printed, /warning: cannot check override css-what: ENOENT/);
+  assert.match(printed, /Changed files:/);
+});

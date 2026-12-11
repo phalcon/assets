@@ -133,7 +133,13 @@ function checkOverride(repoRoot, run, workspace, override) {
       return warning(result.stderr.trim() !== "" ? result.stderr : result.stdout);
     }
 
-    return overrideLine(override, readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8"));
+    const lockText = readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8");
+    // A lock that the readers cannot read must not give "no longer needed".
+    if (!/^lockfileVersion: '9\.0'$/m.test(lockText) || !/^packages:\s*$/m.test(lockText)) {
+      return warning("the lock is not a pnpm lock of version 9.0 with a packages section");
+    }
+
+    return overrideLine(override, lockText);
   } catch (error) {
     return warning(error.message);
   } finally {
@@ -300,7 +306,8 @@ export function outdatedSummary(report) {
 
 /**
  * The entries of the "overrides:" block of the lines of a pnpm-workspace.yaml text. The block stops at the first line
- * that does not start with a space; an empty line ends the comment of the next entry.
+ * that does not start with a space; an empty line ends the comment of the next entry. A comment at the end of an entry
+ * line ("a: ^1.0.0 # why") is not part of the spec.
  *
  * @returns {{ index: number, key: string, spec: string, comment: string[] }[]} `index` is the line of the entry.
  */
@@ -325,7 +332,7 @@ function overrideEntries(lines) {
       comment.push(line.trim().replace(/^# ?/, ""));
       continue;
     }
-    const entry = /^\s+(['"]?)(.+?)\1:\s+(['"]?)(.*?)\3\s*$/.exec(line);
+    const entry = /^\s+(['"]?)(.+?)\1:\s+(['"]?)(.*?)\3(?:\s+#.*)?\s*$/.exec(line);
     if (entry !== null) {
       entries.push({ index, key: entry[2], spec: entry[4], comment });
     }

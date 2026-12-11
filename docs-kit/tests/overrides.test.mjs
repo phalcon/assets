@@ -60,9 +60,7 @@ test("each override of the root package.json is a kit override with the same spe
 test("the kit and fixture locks hold each override", () => {
   for (const [key, spec] of kitOverrides()) {
     const floor = overrideFloor(spec);
-    if (floor === null) {
-      continue;
-    }
+    assert.notEqual(floor, null, `${key}: the spec ${spec} has no version floor, so no lock can be checked`);
     for (const lock of ["../pnpm-lock.yaml", "../../docs-kit-fixture/docs/pnpm-lock.yaml"]) {
       for (const version of lockVersions(read(lock), key)) {
         assert.ok(atLeast(version, floor), `${lock}: ${key} ${version} is below ${floor}`);
