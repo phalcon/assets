@@ -91,6 +91,34 @@ function cloudflareRedirects(stable) {
   };
 }
 
+/**
+ * The build stamp of a site: `{"site":"<commit>","kit":"<version>","built":"<time>"}`.
+ * The commit is the first 7 characters of GITHUB_SHA (the CI of the site), or
+ * "local"; the time is UTC, to the second. One file, so the pages do not
+ * change from build to build: `curl https://<site>/build.json` shows the
+ * build that is live.
+ */
+export function buildStamp({ sha, kit, now }) {
+  const stamp = { site: sha ? sha.slice(0, 7) : "local", kit, built: now.toISOString().replace(/\.\d{3}Z$/, "Z") };
+
+  return `${JSON.stringify(stamp)}\n`;
+}
+
+/** Writes the build stamp to `build.json` at the build root. */
+function buildStampFile() {
+  const kit = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+
+  return {
+    name: "build-stamp",
+    hooks: {
+      "astro:build:done": async ({ dir, logger }) => {
+        await writeFile(new URL("build.json", dir), buildStamp({ sha: process.env.GITHUB_SHA, kit, now: new Date() }), "utf8");
+        logger.info("build.json written");
+      },
+    },
+  };
+}
+
 /** The nimbus config of a site: the first argument of the nimbus(...) call of the site. */
 export function nimbusConfig({ root, values, generated, tools }) {
   const tokens = readFileSync(new URL("./src/styles/tokens.css", root), "utf8");
@@ -177,6 +205,6 @@ export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
       prefetchAll: true,
       defaultStrategy: "hover",
     },
-    integrations: [kitIntegration(root), cloudflareRedirects(stable), nimbusIntegration],
+    integrations: [kitIntegration(root), cloudflareRedirects(stable), buildStampFile(), nimbusIntegration],
   });
 }
