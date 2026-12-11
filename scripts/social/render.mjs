@@ -10,7 +10,7 @@
  *
  *   docker run --rm --shm-size=2g -u "$(id -u):$(id -g)" -e HOME=/app/.cache -e TMPDIR=/app/.cache \
  *     -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer -v "$PWD:/app" -w /app \
- *     ghcr.io/puppeteer/puppeteer:latest node scripts/social/render.mjs [file …]
+ *     "ghcr.io/puppeteer/puppeteer:$(jq -r .config.puppeteer docs-kit/package.json)" node scripts/social/render.mjs [file …]
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -2,6 +2,13 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [2.2.1](https://github.com/phalcon/assets/releases/tag/kit-v2.2.1) (2026-12-11)
+
+### Fixed
+
+- The override check of `docs-kit/update` reads a comment at the end of an override line, and gives a warning (not "no longer needed") when it cannot read the lock that it resolved. [#248](https://github.com/phalcon/assets/issues/248)
+- A failed command of `docs-kit/update` shows its error line (`ERR_PNPM_…`), not a retry line of pnpm. A failed registry read says `cannot read <name> from the registry`, with no "newest" and no second prefix. [#248](https://github.com/phalcon/assets/issues/248)
+
 ## [2.2.0](https://github.com/phalcon/assets/releases/tag/kit-v2.2.0) (2026-12-11)
 
 ### Changed

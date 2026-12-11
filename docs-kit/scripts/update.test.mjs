@@ -7,6 +7,7 @@ import { workFolder } from "../tests/support.mjs";
 import {
   atLeast,
   changelogWithMoves,
+  failureCause,
   isNewLine,
   lockUsers,
   lockVersions,
@@ -415,13 +416,16 @@ test("puppeteer@X asks the registry for X before the write", async () => {
 });
 
 test("puppeteer@X that the registry cannot give stops, and nothing is written", async () => {
-  const latestError = new Error(
-    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
-  );
+  const latestError = registryError("puppeteer@99.0.0", {
+    status: 1,
+    stdout: "[ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0\n",
+    stderr: "",
+  });
   const { calls, code, printed, repo } = await runUpdate("update-puppeteer-missing", ["puppeteer@99.0.0"], { latestError });
 
   assert.equal(code, 1);
-  assert.match(printed, /cannot check puppeteer@99\.0\.0 in the registry: .*ERR_PNPM_PACKAGE_NOT_FOUND/);
+  assert.ok(printed.includes("cannot read puppeteer@99.0.0 from the registry: [ERR_PNPM_PACKAGE_NOT_FOUND]"), printed);
+  assert.doesNotMatch(printed, /newest|cannot check/);
   assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
   assert.deepEqual(calls, []);
 });
@@ -455,11 +459,16 @@ test("no packages and no config.puppeteer: a warning, not undefined", async () =
 });
 
 test("no packages and no newest Puppeteer: a warning with the cause, and the run goes on", async () => {
-  const latestError = new Error("cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL");
+  const latestError = registryError("puppeteer", {
+    status: 1,
+    stdout: "[WARN] GET https://registry.npmjs.org/puppeteer error (ECONNRESET). Will retry in 10 seconds.\n"
+      + "[ERR_PNPM_META_FETCH_FAIL] request failed\n",
+    stderr: "",
+  });
   const { code, printed } = await runUpdate("update-none-offline", [], { latestError });
 
   assert.equal(code, 0, printed);
-  assert.ok(printed.includes("warning: cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL"), printed);
+  assert.ok(printed.includes("warning: cannot read puppeteer from the registry: [ERR_PNPM_META_FETCH_FAIL] request failed"), printed);
   assert.match(printed, /Changed files:/);
 });
 
@@ -634,6 +643,82 @@ test("a failed registry read keeps the cause that pnpm writes to stdout", () => 
 
   assert.equal(
     registryError("puppeteer@99.0.0", result).message,
-    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
+    "cannot read puppeteer@99.0.0 from the registry: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
   );
+});
+
+test("overridesOf reads a spec with a comment at the end of the line", () => {
+  assert.deepEqual(overridesOf('overrides:\n  a: ^1.0.0 # why\n  b: "^2.0.0" # why\n'), [
+    { key: "a", spec: "^1.0.0", comment: [] },
+    { key: "b", spec: "^2.0.0", comment: [] },
+  ]);
+});
+
+test("a lock that the check cannot read gives a warning, not no longer needed", async () => {
+  // Each lock fails one line of the check, as the readers of the lock read the lines.
+  const locks = {
+    "an empty lock": "",
+    "a lock of version 6.0": "lockfileVersion: '6.0'\n\npackages:\n\n  /css-what@6.1.0:\n    resolution: {integrity: sha512-x}\n",
+    "a lock with no packages section": "lockfileVersion: '9.0'\n\nimporters: {}\n",
+    "a lock with CRLF line ends": CROSS_SPAWN_LOCK.replaceAll("\n", "\r\n"),
+    "a packages line with a space at the end": CROSS_SPAWN_LOCK.replace("\npackages:\n", "\npackages: \n"),
+  };
+  for (const [index, [label, lock]] of Object.entries(locks).entries()) {
+    const { code, printed } = await runUpdate(`update-overrides-unreadable-${index}`, [], {
+      latest: "26.1.0",
+      workspaceText: WORKSPACE,
+      scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": lock },
+    });
+
+    assert.equal(code, 0, `${label}: ${printed}`);
+    assert.ok(
+      printed.includes("warning: cannot check override css-what: the lock is not a pnpm lock of version 9.0 with a packages section"),
+      `${label}: ${printed}`,
+    );
+    assert.ok(!printed.includes("override css-what ^8.1.0 (information): no longer needed"), `${label}: ${printed}`);
+  }
+});
+
+test("an empty line in the overrides block: the read goes on, and the comment starts again", () => {
+  assert.deepEqual(overridesOf("overrides:\n  # Remove when a.\n  a: ^1.0.0\n\n  # Remove when b.\n  b: ^2.0.0\n"), [
+    { key: "a", spec: "^1.0.0", comment: ["Remove when a."] },
+    { key: "b", spec: "^2.0.0", comment: ["Remove when b."] },
+  ]);
+});
+
+test("an error of the check becomes the warning, and the run goes on", async () => {
+  // The check of css-what writes no lock, so the read of the lock throws.
+  const { code, printed } = await runUpdate("update-overrides-error", [], {
+    latest: "26.1.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK },
+  });
+
+  assert.equal(code, 0, printed);
+  assert.match(printed, /warning: cannot check override css-what: ENOENT/);
+  assert.match(printed, /Changed files:/);
+});
+
+test("failureCause: the ERR_PNPM line, else stderr, else stdout, else no output", () => {
+  const retry = "[WARN] GET https://registry.npmjs.org/puppeteer error (ECONNRESET). Will retry in 10 seconds.";
+  const error = "[ERR_PNPM_META_FETCH_FAIL] GET https://registry.npmjs.org/puppeteer: request failed";
+
+  assert.equal(failureCause({ stdout: `${retry}\n${error}\n`, stderr: "" }), error);
+  assert.equal(failureCause({ stdout: `${error}\n`, stderr: "(node:1) Warning: a warning of Node\n" }), error);
+  assert.equal(failureCause({ stdout: "out\n", stderr: "\nfirst\nsecond\n" }), "first");
+  assert.equal(failureCause({ stdout: "\nonly stdout\n", stderr: "" }), "only stdout");
+  assert.equal(failureCause({ stdout: "", stderr: "" }), "no output");
+});
+
+test("a readable lock with no entry of the key: no longer needed, nothing uses it", async () => {
+  // CROSS_SPAWN_LOCK is a pnpm 9.0 lock with a packages section and no css-what.
+  const { code, printed } = await runUpdate("update-overrides-unused", [], {
+    latest: "26.1.0",
+    workspaceText: WORKSPACE,
+    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": CROSS_SPAWN_LOCK },
+  });
+
+  assert.equal(code, 0, printed);
+  assert.ok(printed.includes("override css-what ^8.1.0 (information): no longer needed: nothing uses css-what"), printed);
+  assert.ok(!printed.includes("warning: cannot check override css-what"), printed);
 });

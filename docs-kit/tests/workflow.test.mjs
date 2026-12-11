@@ -29,13 +29,17 @@ function filesUnder(folder) {
   });
 }
 
-/** The workflows and the kit files (not docs-kit/CHANGELOG.md) that have a literal Puppeteer tag, from the root. */
+/**
+ * The workflows, the kit files (not docs-kit/CHANGELOG.md) and the assets scripts that have a literal Puppeteer tag,
+ * from the root.
+ */
 function filesWithLiteralTag() {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const workflows = join(root, ".github/workflows");
   const files = [
     ...readdirSync(workflows).filter((name) => name.endsWith(".yml")).map((name) => join(workflows, name)),
     ...filesUnder(join(root, "docs-kit")).filter((path) => path !== join(root, "docs-kit/CHANGELOG.md")),
+    ...filesUnder(join(root, "scripts")),
   ];
 
   return files.filter((path) => LITERAL_TAG.test(readFileSync(path, "utf8"))).map((path) => relative(root, path));
@@ -159,9 +163,10 @@ test("every action is pinned by a 40-character SHA with a version comment", () =
   }
 });
 
-test("the kit workflow runs for a change of the kit, of the fixture or of the three workflows, and by hand", () => {
+test("the kit workflow runs for a change of the kit, of the fixture, of the three workflows or of the two assets scripts, and by hand", () => {
   const workflow = kit();
-  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n      - '.github/workflows/docs-kit-release.yml'\n";
+  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n      - '.github/workflows/docs-kit-release.yml'\n"
+    + "      - 'scripts/favicons/render.mjs'\n      - 'scripts/social/render.mjs'\n";
 
   assert.ok(workflow.includes(`\n  push:\n${paths}`), "push");
   assert.ok(workflow.includes(`\n  pull_request:\n${paths}`), "pull_request");
@@ -205,7 +210,7 @@ test("the literal tag check finds a version and a name tag, not the read of the 
   assert.ok(!LITERAL_TAG.test(`${image}:$(jq -r .config.puppeteer docs-kit/package.json)`), "the read of the field");
 });
 
-test("no workflow and no kit file has a literal Puppeteer tag", () => {
+test("no workflow, no kit file and no assets script has a literal Puppeteer tag", () => {
   // The version is only in config.puppeteer of docs-kit/package.json. The changelog keeps the history.
   assert.deepEqual(filesWithLiteralTag(), []);
 });
@@ -219,6 +224,21 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
   // The name of the site goes through env:, not into the shell text of run:.
   assert.match(workflow, /\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n {8}run: node scripts\/check-sites\.mjs "\$SITE"\n/);
   assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
+});
+
+test("the sites job renders and checks the cards of the site on this kit", () => {
+  // check-sites.mjs runs where there is no Docker (docs-kit/run), so the cards are a step of the job.
+  const workflow = kit();
+  const job = workflow.slice(workflow.indexOf("\n  sites:\n"), workflow.indexOf("\n  install:\n"));
+
+  assert.match(job, /jq -r --arg site "\$SITE" '\.\[\] \| select\(\.name == \$site\) \| \.folder' docs-kit\/sites\.json/);
+  assert.match(job, /ghcr\.io\/puppeteer\/puppeteer:\$\(jq -r \.config\.puppeteer "\$docs\/node_modules\/@phalcon\/docs-kit\/package\.json"\)/);
+  const gate = job.indexOf("scripts/check-sites.mjs");
+  const cards = job.indexOf("node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards");
+  const check = job.indexOf("pnpm exec docs-kit check-og");
+  assert.ok(gate >= 0 && gate < cards && cards < check, "the cards render after the gate, then check-og");
+  assert.equal(job.match(/\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n/g)?.length, 2, "the site goes through env:");
+  assert.doesNotMatch(job, /\n {8}(if|continue-on-error):/, "a step does not run after a failed step");
 });
 
 test("the install job builds and checks the fixture with the packed kit, from a new lock into an empty store", () => {

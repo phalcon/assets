@@ -49,6 +49,10 @@ test("the README tells what to do with an override line", () => {
 
   assert.ok(update.includes("still needed"), "the line of an override that is still needed");
   assert.ok(update.includes("no longer needed"), "the line of an override that is no longer needed");
+  assert.ok(
+    update.includes("`warning: cannot check override …` means that the check did not run: keep the override"),
+    "the warning line of an override",
+  );
   assert.ok(update.includes("the root `package.json`"), "the override of the assets site");
 });
 
@@ -75,4 +79,5 @@ test("the README names the render test of the social cards", () => {
 
   assert.ok(section(kit, "**Local commands.**").includes("docs-kit/tests/cards.render.mjs"), "the local command");
   assert.ok(section(kit, "**CI.**").includes("render test"), "the kit job");
+  assert.ok(section(kit, "**CI.**").includes("check-og"), "the cards of the sites job");
 });

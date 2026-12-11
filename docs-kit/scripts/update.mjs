@@ -130,10 +130,17 @@ function checkOverride(repoRoot, run, workspace, override) {
     writeFileSync(join(scratch, "pnpm-workspace.yaml"), workspaceWithout(workspace, override.key));
     const result = run("pnpm", ["install", "--lockfile-only"], scratch);
     if (result.status !== 0) {
-      return warning(result.stderr.trim() !== "" ? result.stderr : result.stdout);
+      return warning(failureCause(result));
     }
 
-    return overrideLine(override, readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8"));
+    const lockText = readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8");
+    // A lock that the readers cannot read must not give "no longer needed". The readers compare whole lines.
+    const lockLines = lockText.split("\n");
+    if (!lockLines.includes("lockfileVersion: '9.0'") || !lockLines.includes("packages:")) {
+      return warning("the lock is not a pnpm lock of version 9.0 with a packages section");
+    }
+
+    return overrideLine(override, lockText);
   } catch (error) {
     return warning(error.message);
   } finally {
@@ -182,6 +189,21 @@ function failed(print, step, result, before) {
   }
 
   return 1;
+}
+
+/**
+ * The cause of a failed command, in one line: the first line with "ERR_PNPM_" (pnpm writes its errors to stdout, and
+ * its retry lines come before them), else the first line of stderr, else the first line of stdout.
+ *
+ * @param {{ stdout: string, stderr: string }} result The result of the command.
+ * @returns {string} The line, or "no output".
+ */
+export function failureCause(result) {
+  const lines = (text) => text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+  const stderr = lines(result.stderr);
+  const stdout = lines(result.stdout);
+
+  return [...stderr, ...stdout].find((line) => line.includes("ERR_PNPM_")) ?? stderr[0] ?? stdout[0] ?? "no output";
 }
 
 /** True when the version is in another line than the spec: another major, or another 0.Y for 0.x. */
@@ -300,7 +322,8 @@ export function outdatedSummary(report) {
 
 /**
  * The entries of the "overrides:" block of the lines of a pnpm-workspace.yaml text. The block stops at the first line
- * that does not start with a space; an empty line ends the comment of the next entry.
+ * that does not start with a space; an empty line ends the comment of the next entry. A comment at the end of an entry
+ * line ("a: ^1.0.0 # why") is not part of the spec.
  *
  * @returns {{ index: number, key: string, spec: string, comment: string[] }[]} `index` is the line of the entry.
  */
@@ -325,7 +348,7 @@ function overrideEntries(lines) {
       comment.push(line.trim().replace(/^# ?/, ""));
       continue;
     }
-    const entry = /^\s+(['"]?)(.+?)\1:\s+(['"]?)(.*?)\3\s*$/.exec(line);
+    const entry = /^\s+(['"]?)(.+?)\1:\s+(['"]?)(.*?)\3(?:\s+#.*)?\s*$/.exec(line);
     if (entry !== null) {
       entries.push({ index, key: entry[2], spec: entry[4], comment });
     }
@@ -421,15 +444,14 @@ function parseRequest(args) {
 }
 
 /**
- * The error of a failed registry read (`pnpm view <name> version`). pnpm writes its errors to stdout, so the cause is
- * the text of stderr, else the text of stdout.
+ * The error of a failed registry read (`pnpm view <name> version`), with the cause of failureCause.
  *
  * @param {string} name The package, or the package and its version (`puppeteer@26.1.0`).
  * @param {{ status: number, stdout: string, stderr: string }} result The result of the command.
  * @returns {Error}
  */
 export function registryError(name, result) {
-  return new Error(`cannot read the newest version of ${name}: ${result.stderr.trim() || result.stdout.trim()}`);
+  return new Error(`cannot read ${name} from the registry: ${failureCause(result)}`);
 }
 
 /**
@@ -476,7 +498,7 @@ export async function update({ repoRoot, args, run, latest, print }) {
       try {
         known = await latest(`${PUPPETEER}@${version}`);
       } catch (error) {
-        print(`cannot check ${PUPPETEER}@${version} in the registry: ${error.message}`);
+        print(error.message);
 
         return 1;
       }
