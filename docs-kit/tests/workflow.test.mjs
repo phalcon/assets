@@ -14,6 +14,9 @@ const kit = () => read("../../.github/workflows/docs-kit.yml");
 const release = () => read("../../.github/workflows/docs-kit-release.yml");
 const caller = () => read("../starter/new/docs.yml");
 
+/** A Puppeteer image name with a written tag. The workflows and the usage comments read the tag: `:$(jq ...)`. */
+const LITERAL_TAG = /puppeteer\/puppeteer:(?!\$\()/;
+
 /** The files under the folder (recursive), with no node_modules/ and no .tmp/ folder. */
 function filesUnder(folder) {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -35,7 +38,7 @@ function filesWithLiteralTag() {
     ...filesUnder(join(root, "docs-kit")).filter((path) => path !== join(root, "docs-kit/CHANGELOG.md")),
   ];
 
-  return files.filter((path) => /puppeteer\/puppeteer:\d/.test(readFileSync(path, "utf8"))).map((path) => relative(root, path));
+  return files.filter((path) => LITERAL_TAG.test(readFileSync(path, "utf8"))).map((path) => relative(root, path));
 }
 
 test("the shared workflow is a reusable workflow with the inputs of a site", () => {
@@ -191,6 +194,15 @@ test("the Puppeteer version is config.puppeteer of the kit package, X.Y.Z", () =
   const kitPackage = JSON.parse(read("../package.json"));
 
   assert.match(kitPackage.config?.puppeteer ?? "", /^\d+\.\d+\.\d+$/);
+});
+
+test("the literal tag check finds a version and a name tag, not the read of the field", () => {
+  // The image name is put together, so that this file has no literal tag.
+  const image = ["ghcr.io", "puppeteer", "puppeteer"].join("/");
+
+  assert.ok(LITERAL_TAG.test(`${image}:25.12.0`), "a version");
+  assert.ok(LITERAL_TAG.test(`${image}:latest`), "a name tag");
+  assert.ok(!LITERAL_TAG.test(`${image}:$(jq -r .config.puppeteer docs-kit/package.json)`), "the read of the field");
 });
 
 test("no workflow and no kit file has a literal Puppeteer tag", () => {
