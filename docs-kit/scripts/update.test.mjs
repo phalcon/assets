@@ -17,6 +17,7 @@ import {
   overrideLine,
   overrideSkip,
   overridesOf,
+  registryError,
   update,
   workspaceWithout,
 } from "./update.mjs";
@@ -626,4 +627,13 @@ test("a run with names, or no overrides block: no override line and no resolve",
     assert.doesNotMatch(printed, /override /);
     assert.deepEqual(resolves(calls), []);
   }
+});
+
+test("a failed registry read keeps the cause that pnpm writes to stdout", () => {
+  const result = { status: 1, stdout: "[ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0\n", stderr: "" };
+
+  assert.equal(
+    registryError("puppeteer@99.0.0", result).message,
+    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
+  );
 });

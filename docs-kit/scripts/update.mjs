@@ -421,6 +421,18 @@ function parseRequest(args) {
 }
 
 /**
+ * The error of a failed registry read (`pnpm view <name> version`). pnpm writes its errors to stdout, so the cause is
+ * the text of stderr, else the text of stdout.
+ *
+ * @param {string} name The package, or the package and its version (`puppeteer@26.1.0`).
+ * @param {{ status: number, stdout: string, stderr: string }} result The result of the command.
+ * @returns {Error}
+ */
+export function registryError(name, result) {
+  return new Error(`cannot read the newest version of ${name}: ${result.stderr.trim() || result.stdout.trim()}`);
+}
+
+/**
  * Update the kit (the steps at the top of this file).
  *
  * @param {{ repoRoot: string, args: string[], run: Function, latest: Function, print: Function }} options
@@ -617,7 +629,7 @@ async function main(args) {
   const latest = async (name) => {
     const result = run("pnpm", ["view", name, "version"], join(REPO, "docs-kit"));
     if (result.status !== 0) {
-      throw new Error(`cannot read the newest version of ${name}: ${result.stderr.trim()}`);
+      throw registryError(name, result);
     }
 
     return result.stdout.trim();
