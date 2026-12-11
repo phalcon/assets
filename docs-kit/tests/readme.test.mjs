@@ -33,6 +33,16 @@ test("a new site and a move write the shared files before the first install", ()
   }
 });
 
+test("a move builds the baseline and reads the values before it removes the old files from git", () => {
+  // The compare of the move needs the build of before, and the delete removes the files that have the values.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+  const remove = steps.indexOf("git rm -r");
+
+  assert.ok(remove >= 0, "the old files are removed from git: a copy tracks its generated files");
+  assert.ok(steps.indexOf("baseline") >= 0 && steps.indexOf("baseline") < remove, "the baseline build comes first");
+  assert.ok(steps.indexOf("src/lib/site.mjs") >= 0 && steps.indexOf("src/lib/site.mjs") < remove, "the values come before the delete");
+});
+
 test("the dependency update uses docs-kit/update and commits the lock files of the kit and of the fixture", () => {
   // The fixture lock records the dependencies of the kit; with an old lock, the fixture builds on the old nimbus.
   const update = section(read("../../README.md"), "**Update the kit dependencies and nimbus-docs.**");

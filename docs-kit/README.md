@@ -128,32 +128,59 @@ port, `docs/serve --build` to build the image again). Stop it before a build: bo
 
 ## Move a site to the kit
 
-For a site that is a copy of the crest or migrations site:
+For a site that is a copy of the crest or migrations site. Take the kit files from the kit version
+of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `package/<path>`) or
+`git show kit-v<version>:docs-kit/<path>` in phalcon/assets.
 
-1. In `docs/`, delete the files that the kit has: `src/components/`, `src/components.ts`,
-   `src/layouts/`, `src/pages/` (all of it: the shared routes come from the kit, the version
-   routes are generated), `src/styles/globals.css`, `src/styles/prose.css`, the kit modules of
-   `src/lib/` (`cn.ts`, `site-nav.mjs`, `slashless-href.mjs`, `version-sidebar.mjs` and their
-   tests), `scripts/`, `resources/`, the generated files, the tests of the live files
-   (`src/lib/tokens.test.mjs`, `src/lib/code-theme.test.mjs`: `docs-kit test` has these checks),
-   and `src/lib/site.test.mjs` if it only tests the functions that the kit now has.
-2. `src/lib/site.mjs`: keep the values only (the table above). Move the values that are in
-   other files today: the short name (`site.webmanifest.ts`, `check-icons.mjs`), the address and the
-   repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image text
-   (`astro.config.ts`), the card texts (`og-cards.mjs`).
-3. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/` (the files that
+1. Build the site as it is, before any change, and keep its `dist/` as the baseline of step 7 in a
+   folder that git ignores and that Tailwind does not scan (for example `docs/.tmp/baseline-dist/`).
+   Note the default `PORT` of `docs/serve` (step 5).
+2. `src/lib/site.mjs`: keep the values only (the table above). Do it before step 3, which deletes
+   the files that have the other values: the short name (`site.webmanifest.ts`, `check-icons.mjs`),
+   the address and the repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image
+   text and the analytics id (`googleAnalytics(…)` in `astro.config.ts`), the card texts
+   (`og-cards.mjs`). If `src/lib/site.test.mjs` also tests values, keep only those tests:
+   `docs-kit test` runs the `*.test.mjs` files of `src/`.
+3. In `docs/`, remove from git (`git rm -r`: a copy tracks its generated files) the files that the
+   kit has: `src/components/`, `src/components.ts`, `src/layouts/`, `src/pages/` (all of it: the
+   shared routes come from the kit, the version routes are generated), `src/styles/globals.css`,
+   `src/styles/prose.css`, the kit modules of `src/lib/` (`cn.ts`, `site-nav.mjs`,
+   `slashless-href.mjs`, `version-sidebar.mjs` and their tests), `scripts/`, `resources/`, the
+   generated files, the tests of the live files (`src/lib/tokens.test.mjs`,
+   `src/lib/code-theme.test.mjs`: `docs-kit test` has these checks), and `src/lib/site.test.mjs`
+   if it only tests the functions that the kit now has. Keep the files of `public/` that are the
+   site's own; a file that only a deleted script read is no longer used: keep it (its address
+   stays) or delete it.
+4. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/` (the files that
    `docs-kit sync` writes): they replace `astro.config.ts`, `tsconfig.json`,
-   `pnpm-workspace.yaml`, `nimbus.json` and `serve` of the copy. They must be there before the
-   install: pnpm reads `pnpm-workspace.yaml` only at install.
-4. `package.json`: the scripts, the `packageManager` (pnpm 11) and the kit pin of
-   `starter/new/package.json`, the name and the port of the site. Delete `node_modules/` and
-   `pnpm-lock.yaml`, then `pnpm install`.
-5. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
+   `pnpm-workspace.yaml`, `nimbus.json` and `serve` of the copy (keep `serve` a program:
+   `chmod 755`). They must be there before the install: pnpm reads `pnpm-workspace.yaml` only at
+   install.
+5. `package.json`: the scripts, the `packageManager` (pnpm 11) and the kit pin of
+   `starter/new/package.json`, the name and the port of the site (the default `PORT` of the old
+   `serve`). Delete `node_modules/` and `pnpm-lock.yaml`, then `pnpm install`;
+   `pnpm exec docs-kit sync` must print `synced: no change`. `README.md` and `AGENT.md` of
+   `docs/`: the files of `starter/new/`, with the facts of the site that are not about the old
+   files (for example the blocks of a page that a program of the site writes, which must not be
+   edited by hand).
+6. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
    `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`, pinned as for a new site.
-6. `pnpm build` and `pnpm test`, then compare the build with the build before the move:
-   `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <old dist> dist`. Expected: the
-   same files; the ids that Astro makes from a file path differ (hidden by the compare).
-7. Add the site to `docs-kit/sites.json` of phalcon/assets.
+   The shared workflow publishes to the branch `production` (input `deploy-branch`): if the old
+   workflow publishes to another branch, give it in the caller (`with: deploy-branch: …`). The
+   action pins now come from the kit.
+7. `pnpm build` and `pnpm test`, then compare the build with the baseline:
+   `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <baseline> dist`. Expected: the
+   same files; the ids that Astro makes from a file path differ (hidden by the compare). When the
+   Astro or nimbus version of the kit is newer than the one of the site, the changes of those
+   versions differ too (for example the generator line and new attributes): check that each
+   changed line is one of them. `check-sites.mjs` cannot check the site before the move is merged
+   (it clones the default branch): run its gate commands in the site (`pnpm build`, `pnpm test`,
+   `pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`,
+   `pnpm exec docs-kit check-icons`), and the cards in the Puppeteer image.
+8. After the merge: `curl https://<site>/build.json` shows the build that is live. Add the site to
+   `docs-kit/sites.json` of phalcon/assets and run `node scripts/check-sites.mjs <site>`. In each
+   local copy of the site, delete `docs/node_modules/` once: `docs/serve` installs only when it is
+   not there.
 
 ## How the kit works in a site
 
@@ -167,3 +194,7 @@ For a site that is a copy of the crest or migrations site:
   kit. The `docs-kit` command puts the programs of the kit on `PATH` (nimbus starts `pagefind` by
   name).
 - `tsconfig.json` type-checks the kit files too (`include` and `paths`), as a copied site did.
+- Each build writes `build.json` to the root of `dist/`: the site commit (`GITHUB_SHA` in the CI,
+  `local` on a computer), the kit version and the build time (UTC), as
+  `{"site":"51b427c","kit":"2.3.0","built":"2026-12-11T20:27:30Z"}`. It is the only file that
+  changes on each build, and `compare-dist.mjs` does not compare it.
