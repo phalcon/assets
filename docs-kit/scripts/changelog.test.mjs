@@ -228,9 +228,21 @@ const IN_FORMAT = changelog(
   "[Unreleased]: https://github.com/phalcon/crest/commits/master",
 );
 
-test("formatProblems: a changelog in the format has no problem, also with CRLF and with headings in a code block", () => {
+test("formatProblems: a changelog in the format has no problem, also with headings in a code block", () => {
   assert.deepEqual(formatProblems(IN_FORMAT, FORMAT_FILE, FORMAT_SITE), []);
-  assert.deepEqual(formatProblems(IN_FORMAT.replaceAll("\n", "\r\n"), FORMAT_FILE, FORMAT_SITE), []);
+});
+
+test("formatProblems: a line that ends with a carriage return is one problem, at the first such line, because the pages cannot read it", () => {
+  const problem = (number) => `CHANGELOG.md:${number}: the line ends with a carriage return (CRLF): the changelog pages read only LF line ends`;
+  const lines = IN_FORMAT.split("\n");
+  // Line 16: the heading of 1.0.0.
+  lines[15] = `${lines[15]}\r`;
+  const mixed = lines.join("\n");
+
+  assert.deepEqual(formatProblems(IN_FORMAT.replaceAll("\n", "\r\n"), FORMAT_FILE, FORMAT_SITE), [problem(1)]);
+  assert.deepEqual(formatProblems(mixed, FORMAT_FILE, FORMAT_SITE), [problem(16)]);
+  // The reason: the reader of the pages does not read the heading, and puts 1.0.0 into [Unreleased].
+  assert.deepEqual(releases(mixed, FORMAT_FILE).map((release) => release.name), ["Unreleased"]);
 });
 
 test("formatProblems: a file that does not start with the title and the sentence is one problem, also an empty file", () => {

@@ -156,7 +156,7 @@ const REFERENCE_AT_END = /\(\[[^\]]+\]\([^)]+\)(?:, ?\[[^\]]+\]\([^)]+\))*\):?$/
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * The format of phalcon, cphalcon and crest: the title and the sentence first, no other first-level heading, each
+ * The format of phalcon, cphalcon and crest: LF line ends, the title and the sentence first, no other first-level heading, each
  * second-level heading `## [Unreleased]` or `## [X.Y.Z](<repository>/releases/tag/vX.Y.Z) (YYYY-MM-DD)`, no
  * reference in parentheses at the end of a line, and the link of [Unreleased] only with its heading. The lines in a
  * code block do not count.
@@ -167,12 +167,20 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * @returns {string[]} The problems, in the order of the file. The problems of the link of [Unreleased] come last.
  */
 export function formatProblems(text, file, site) {
-  const lines = withFences(text.split("\n").map((line) => line.replace(/\r$/, "")));
+  const rawLines = text.split("\n");
+  const carriageReturn = rawLines.findIndex((line) => line.endsWith("\r"));
+  // The rules below read each line without its carriage return, so that a CRLF file gets one problem, not one for each line.
+  const lines = withFences(rawLines.map((line) => line.replace(/\r$/, "")));
   const release = new RegExp(
     `^## (?:\\[Unreleased\\]|\\[(\\d+\\.\\d+\\.\\d+)\\]\\(${escaped(site.repository)}/releases/tag/v\\1\\) \\(\\d{4}-\\d{2}-\\d{2}\\))$`,
   );
   const link = `[Unreleased]: ${site.repository}/commits/${site.branch}`;
   const problems = [];
+
+  // The reader of the pages does not read a release heading that ends with a carriage return.
+  if (carriageReturn !== -1) {
+    problems.push(`${file}:${carriageReturn + 1}: the line ends with a carriage return (CRLF): the changelog pages read only LF line ends`);
+  }
 
   if (lines[0].line !== TITLE || lines[1]?.line !== "" || !lines[2]?.line.startsWith(SENTENCE)) {
     problems.push(`${file}: the file does not start with "${TITLE}", a blank line and "${SENTENCE}"`);

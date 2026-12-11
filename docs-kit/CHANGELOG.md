@@ -6,7 +6,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ### Added
 
-- `docs-kit test` checks the format of the changelog files: the title, one first-level heading, release headings with the tag link and the date, no reference in parentheses at the end of an entry, and the `[Unreleased]` link only with its heading. A release heading that the changelog pages cannot read is a problem. [#252](https://github.com/phalcon/assets/issues/252)
+- `docs-kit test` checks the format of the changelog files: LF line ends, the title, one first-level heading, release headings with the tag link and the date, no reference in parentheses at the end of an entry, and the `[Unreleased]` link only with its heading. A release heading that the changelog pages cannot read is a problem. [#252](https://github.com/phalcon/assets/issues/252)
 
 ### Changed
 
