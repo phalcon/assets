@@ -7,6 +7,7 @@ import { workFolder } from "../tests/support.mjs";
 import {
   atLeast,
   changelogWithMoves,
+  failureCause,
   isNewLine,
   lockUsers,
   lockVersions,
@@ -415,13 +416,16 @@ test("puppeteer@X asks the registry for X before the write", async () => {
 });
 
 test("puppeteer@X that the registry cannot give stops, and nothing is written", async () => {
-  const latestError = new Error(
-    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
-  );
+  const latestError = registryError("puppeteer@99.0.0", {
+    status: 1,
+    stdout: "[ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0\n",
+    stderr: "",
+  });
   const { calls, code, printed, repo } = await runUpdate("update-puppeteer-missing", ["puppeteer@99.0.0"], { latestError });
 
   assert.equal(code, 1);
-  assert.match(printed, /cannot check puppeteer@99\.0\.0 in the registry: .*ERR_PNPM_PACKAGE_NOT_FOUND/);
+  assert.ok(printed.includes("cannot read puppeteer@99.0.0 from the registry: [ERR_PNPM_PACKAGE_NOT_FOUND]"), printed);
+  assert.doesNotMatch(printed, /newest|cannot check/);
   assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
   assert.deepEqual(calls, []);
 });
@@ -455,11 +459,16 @@ test("no packages and no config.puppeteer: a warning, not undefined", async () =
 });
 
 test("no packages and no newest Puppeteer: a warning with the cause, and the run goes on", async () => {
-  const latestError = new Error("cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL");
+  const latestError = registryError("puppeteer", {
+    status: 1,
+    stdout: "[WARN] GET https://registry.npmjs.org/puppeteer error (ECONNRESET). Will retry in 10 seconds.\n"
+      + "[ERR_PNPM_META_FETCH_FAIL] request failed\n",
+    stderr: "",
+  });
   const { code, printed } = await runUpdate("update-none-offline", [], { latestError });
 
   assert.equal(code, 0, printed);
-  assert.ok(printed.includes("warning: cannot read the newest version of puppeteer: ERR_PNPM_META_FETCH_FAIL"), printed);
+  assert.ok(printed.includes("warning: cannot read puppeteer from the registry: [ERR_PNPM_META_FETCH_FAIL] request failed"), printed);
   assert.match(printed, /Changed files:/);
 });
 
@@ -634,7 +643,7 @@ test("a failed registry read keeps the cause that pnpm writes to stdout", () => 
 
   assert.equal(
     registryError("puppeteer@99.0.0", result).message,
-    "cannot read the newest version of puppeteer@99.0.0: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
+    "cannot read puppeteer@99.0.0 from the registry: [ERR_PNPM_PACKAGE_NOT_FOUND] No matching version found for puppeteer@99.0.0",
   );
 });
 
@@ -678,4 +687,14 @@ test("an error of the check becomes the warning, and the run goes on", async () 
   assert.equal(code, 0, printed);
   assert.match(printed, /warning: cannot check override css-what: ENOENT/);
   assert.match(printed, /Changed files:/);
+});
+
+test("failureCause: the ERR_PNPM line, else stderr, else stdout, else no output", () => {
+  const retry = "[WARN] GET https://registry.npmjs.org/puppeteer error (ECONNRESET). Will retry in 10 seconds.";
+  const error = "[ERR_PNPM_META_FETCH_FAIL] GET https://registry.npmjs.org/puppeteer: request failed";
+
+  assert.equal(failureCause({ stdout: `${retry}\n${error}\n`, stderr: "" }), error);
+  assert.equal(failureCause({ stdout: "out\n", stderr: "\nfirst\nsecond\n" }), "first");
+  assert.equal(failureCause({ stdout: "\nonly stdout\n", stderr: "" }), "only stdout");
+  assert.equal(failureCause({ stdout: "", stderr: "" }), "no output");
 });
