@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- `docs-kit/update` with no package shows one line for each pnpm override of `docs-kit/pnpm-workspace.yaml`: `still needed` (the versions without the override, and the packages that use them) or `no longer needed` (remove it). It resolves a lock without the override in `.tmp/override-check/` of the repository, and changes no kit file. [#244](https://github.com/phalcon/assets/issues/244)
+
 ## [2.1.2](https://github.com/phalcon/assets/releases/tag/kit-v2.1.2) (2026-12-11)
 
 ### Changed

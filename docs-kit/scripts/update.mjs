@@ -18,19 +18,33 @@
  * 5. The changed files, and the next step (docs-kit/release).
  *
  * With no package, it does steps 2 and 4 (for example after a change by hand
- * of pnpm-workspace.yaml), prints "pnpm outdated" and the newest Puppeteer,
- * then does step 5. It never commits.
+ * of pnpm-workspace.yaml), prints "pnpm outdated", the newest Puppeteer and
+ * one line for each override of docs-kit/pnpm-workspace.yaml, then does step
+ * 5. An override line says "still needed" or "no longer needed": it comes
+ * from a lock without that override (pnpm install --lockfile-only in
+ * .tmp/override-check/ of the repository, deleted after the check). It never
+ * commits.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NIMBUS = "@cloudflare/nimbus-docs";
+/** A package name: "name" or "@scope/name". */
+const PACKAGE_NAME = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i;
 const PUPPETEER = "puppeteer";
+const REMOVE = "Remove it from the three pnpm-workspace.yaml files and the root package.json.";
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const RESTORE = "To go back: git checkout -- docs-kit docs-kit-fixture";
+/** The scratch folder of the override check, from the root of the repository (ignored by git). */
+const SCRATCH = ".tmp/override-check";
 const VERSION = /^\d+\.\d+\.\d+$/;
+
+/** True when the version is the floor or newer. The three numbers compare; a prerelease suffix is ignored. */
+export function atLeast(version, floor) {
+  return compareVersions(version, floor) >= 0;
+}
 
 /**
  * The changelog with the lines under "## [Unreleased]" / "### Changed". It makes the section before the first release
@@ -91,6 +105,64 @@ export function changelogWithMoves(text, lines) {
 }
 
 /**
+ * The information line of one override. The check makes a new scratch folder with docs-kit/package.json and the
+ * workspace text without this override, resolves a lock there (pnpm install --lockfile-only), reads the lock, and
+ * deletes the folder. It writes no file of the kit or of the fixture.
+ *
+ * @param {string} repoRoot The root of the assets repository.
+ * @param {Function} run `run(command, args, cwd)` returns `{ status, stdout, stderr }`.
+ * @param {string} workspace The text of docs-kit/pnpm-workspace.yaml.
+ * @param {{ key: string, spec: string }} override The override to check.
+ * @returns {string} The line: still needed, no longer needed, not checked, or a warning.
+ */
+function checkOverride(repoRoot, run, workspace, override) {
+  const reason = overrideSkip(override);
+  if (reason !== null) {
+    return `override ${override.key} ${override.spec} (information): not checked: ${reason}`;
+  }
+
+  const scratch = join(repoRoot, SCRATCH);
+  const warning = (text) => `warning: cannot check override ${override.key}: ${text.trim().split("\n")[0]}`;
+  try {
+    rmSync(scratch, { recursive: true, force: true });
+    mkdirSync(scratch, { recursive: true });
+    writeFileSync(join(scratch, "package.json"), readFileSync(join(repoRoot, "docs-kit/package.json"), "utf8"));
+    writeFileSync(join(scratch, "pnpm-workspace.yaml"), workspaceWithout(workspace, override.key));
+    const result = run("pnpm", ["install", "--lockfile-only"], scratch);
+    if (result.status !== 0) {
+      return warning(result.stderr.trim() !== "" ? result.stderr : result.stdout);
+    }
+
+    return overrideLine(override, readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8"));
+  } catch (error) {
+    return warning(error.message);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** A negative number when version `left` is older than `right`, 0 when the three numbers are the same, else positive. */
+function compareVersions(left, right) {
+  const [leftParts, rightParts] = [versionNumbers(left), versionNumbers(right)];
+  for (const index of [0, 1, 2]) {
+    if (leftParts[index] !== rightParts[index]) {
+      return leftParts[index] - rightParts[index];
+    }
+  }
+
+  return 0;
+}
+
+/** The key of an entry line of a pnpm lock section (two spaces, the key, a colon), without quotes; else null. */
+function entryKey(line) {
+  if (!/^ {2}\S/.test(line)) {
+    return null;
+  }
+
+  return line.slice(2, line.lastIndexOf(":")).replace(/^'|'$/g, "");
+}
+
+/**
  * Print the failed step, the end of its output, and the way back. The way back also removes the changes that were in
  * the kit folders before the run (`before`, the result of git status --porcelain): print them. Return 1.
  */
@@ -140,6 +212,59 @@ function listing(name, result) {
   return "  none";
 }
 
+/** The lines of a top section of a pnpm lock (for example "packages"), without its heading. */
+function lockSection(lockText, heading) {
+  const lines = lockText.split("\n");
+  const start = lines.indexOf(`${heading}:`);
+  if (start === -1) {
+    return [];
+  }
+  const end = lines.findIndex((line, index) => index > start && /^\S/.test(line));
+
+  return lines.slice(start + 1, end === -1 ? lines.length : end);
+}
+
+/**
+ * The packages that use one version of a package in a pnpm lock: the entries of "snapshots:" whose dependencies or
+ * optional dependencies have `<name>: <version>` (a peer suffix "(...)" of the value is ignored).
+ *
+ * @returns {string[]} "<user> <user version>", unique and sorted.
+ */
+export function lockUsers(lockText, name, version) {
+  const users = new Set();
+  let user = null;
+  let inDependencies = false;
+  for (const line of lockSection(lockText, "snapshots")) {
+    const key = entryKey(line);
+    if (key !== null) {
+      user = packageOf(key);
+      inDependencies = false;
+    } else if (/^ {4}\S/.test(line)) {
+      inDependencies = /^ {4}(dependencies|optionalDependencies):$/.test(line);
+    } else if (inDependencies && user !== null) {
+      const dependency = /^ {6}'?([^':]+)'?: (.+)$/.exec(line);
+      if (dependency !== null && dependency[1] === name && dependency[2].split("(")[0] === version) {
+        users.add(`${user.name} ${user.version}`);
+      }
+    }
+  }
+
+  return [...users].sort();
+}
+
+/** The versions of a package in the "packages:" section of a pnpm lock: unique, old first. */
+export function lockVersions(lockText, name) {
+  const versions = new Set();
+  for (const line of lockSection(lockText, "packages")) {
+    const key = entryKey(line);
+    if (key !== null && packageOf(key).name === name) {
+      versions.add(packageOf(key).version);
+    }
+  }
+
+  return [...versions].sort(compareVersions);
+}
+
 /** The new spec of a dependency: the prefix of the old spec (none, ~ or ^) and the version. */
 export function newSpec(oldSpec, version) {
   return `${/^[~^]/.exec(oldSpec)?.[0] ?? ""}${version}`;
@@ -171,6 +296,106 @@ export function outdatedSummary(report) {
   const starter = [...counts].sort((left, right) => right[1] - left[1]).map(([status, count]) => `${count} ${status}`);
 
   return `starter: ${starter.length > 0 ? starter.join(", ") : "none"}; registry: ${(report.registry ?? []).length}`;
+}
+
+/**
+ * The entries of the "overrides:" block of the lines of a pnpm-workspace.yaml text. The block stops at the first line
+ * that does not start with a space; an empty line ends the comment of the next entry.
+ *
+ * @returns {{ index: number, key: string, spec: string, comment: string[] }[]} `index` is the line of the entry.
+ */
+function overrideEntries(lines) {
+  const start = lines.findIndex((line) => /^overrides:\s*$/.test(line));
+  if (start === -1) {
+    return [];
+  }
+
+  const entries = [];
+  let comment = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line.trim() === "") {
+      comment = [];
+      continue;
+    }
+    if (!line.startsWith(" ")) {
+      break;
+    }
+    if (line.trim().startsWith("#")) {
+      comment.push(line.trim().replace(/^# ?/, ""));
+      continue;
+    }
+    const entry = /^\s+(['"]?)(.+?)\1:\s+(['"]?)(.*?)\3\s*$/.exec(line);
+    if (entry !== null) {
+      entries.push({ index, key: entry[2], spec: entry[4], comment });
+    }
+    comment = [];
+  }
+
+  return entries;
+}
+
+/** The floor of an override spec: X.Y.Z of "X.Y.Z", "^X.Y.Z", "~X.Y.Z" or ">=X.Y.Z"; else null. */
+export function overrideFloor(spec) {
+  return /^(?:[~^]|>=\s*)?(\d+\.\d+\.\d+)$/.exec(spec.trim())?.[1] ?? null;
+}
+
+/**
+ * The information line of an override, from a lock that pnpm resolved without it. "still needed" lists the versions
+ * below the floor of the spec and the packages that use them; else "no longer needed".
+ *
+ * @param {{ key: string, spec: string }} override An override with a floor (overrideSkip gives null).
+ * @param {string} lockText The lock without the override.
+ * @returns {string} The line.
+ */
+export function overrideLine({ key, spec }, lockText) {
+  const head = `override ${key} ${spec} (information):`;
+  const floor = overrideFloor(spec);
+  const versions = lockVersions(lockText, key);
+  const old = versions.filter((version) => !atLeast(version, floor));
+  if (old.length > 0) {
+    const parts = old.map((version) => {
+      const users = lockUsers(lockText, key, version);
+
+      return users.length > 0 ? `${key} ${version} (${users.join(", ")})` : `${key} ${version}`;
+    });
+
+    return `${head} still needed: without it, ${parts.join("; ")}`;
+  }
+
+  const found = versions.length > 0 ? `without it, ${key} ${versions.join(", ")}` : `nothing uses ${key}`;
+
+  return `${head} no longer needed: ${found}. ${REMOVE}`;
+}
+
+/** The reason not to check an override: a key that is not a package name, or a spec with no version; else null. */
+export function overrideSkip({ key, spec }) {
+  if (!PACKAGE_NAME.test(key)) {
+    return "the key is not a package name";
+  }
+  if (overrideFloor(spec) === null) {
+    return "no version in the spec";
+  }
+
+  return null;
+}
+
+/**
+ * The overrides of a pnpm-workspace.yaml text, in the order of the file. The key and the spec have no quotes; the
+ * comment is the text of the "#" lines directly above the entry.
+ *
+ * @returns {{ key: string, spec: string, comment: string[] }[]} No "overrides:" block: [].
+ */
+export function overridesOf(text) {
+  return overrideEntries(text.split("\n")).map(({ key, spec, comment }) => ({ key, spec, comment }));
+}
+
+/** The name and the version of a key of a pnpm lock, for example "@scope/name@1.0.0(peer@2.0.0)". */
+function packageOf(key) {
+  const plain = key.split("(")[0];
+  const at = plain.lastIndexOf("@");
+
+  return { name: plain.slice(0, at), version: plain.slice(at + 1) };
 }
 
 /** The packages ({ name, version }, version null when not given) and the --reviewed flag of the arguments. */
@@ -325,6 +550,13 @@ export async function update({ repoRoot, args, run, latest, print }) {
     } catch {
       print("warning: cannot read the newest version of puppeteer");
     }
+    const workspaceFile = join(kit, "pnpm-workspace.yaml");
+    if (existsSync(workspaceFile)) {
+      const workspace = readFileSync(workspaceFile, "utf8");
+      for (const override of overridesOf(workspace)) {
+        print(checkOverride(repoRoot, run, workspace, override));
+      }
+    }
   }
 
   print("Changed files:");
@@ -332,6 +564,26 @@ export async function update({ repoRoot, args, run, latest, print }) {
   print("Next: check docs-kit/CHANGELOG.md, then run docs-kit/release <X.Y.Z|major|minor|patch>.");
 
   return 0;
+}
+
+/** The three numbers of a version; a prerelease suffix ("-beta.1") is ignored. */
+function versionNumbers(version) {
+  return version.split("-")[0].split(".").map(Number);
+}
+
+/**
+ * A pnpm-workspace.yaml text without the entry line of one override. When no entry is left, the "overrides:" line
+ * also goes, so that the text has no empty block.
+ */
+export function workspaceWithout(text, key) {
+  const lines = text.split("\n");
+  const entries = overrideEntries(lines);
+  const remove = new Set(entries.filter((entry) => entry.key === key).map((entry) => entry.index));
+  if (entries.length > 0 && entries.every((entry) => remove.has(entry.index))) {
+    remove.add(lines.findIndex((line) => /^overrides:\s*$/.test(line)));
+  }
+
+  return lines.filter((line, index) => !remove.has(index)).join("\n");
 }
 
 /** Run the update with the arguments of the command line. Return the exit code. */
