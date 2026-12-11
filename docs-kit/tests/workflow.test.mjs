@@ -254,6 +254,17 @@ test("the install job builds and checks the fixture with the packed kit, from a 
   assert.ok(order.every((position, index) => position > 0 && (index === 0 || position > order[index - 1])), order.join(", "));
 });
 
+test("the install job checks the build stamp of the fixture build", () => {
+  // build.json names the commit of the run and the version of the packed kit (#250).
+  const workflow = kit();
+  const job = workflow.slice(workflow.indexOf("\n  install:\n"));
+  const check = job.indexOf("dist/build.json");
+
+  assert.ok(check > job.indexOf("pnpm build") && check < job.indexOf("pnpm test"), "after the build, before the tests");
+  assert.ok(job.includes('--arg site "${GITHUB_SHA::7}"'), "the commit of the run");
+  assert.ok(job.includes('--arg kit "$(jq -r .version ../../../../docs-kit/package.json)"'), "the version of the kit");
+});
+
 test("the release workflow runs for a kit tag, and only its job can write", () => {
   const workflow = release();
 

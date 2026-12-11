@@ -194,6 +194,8 @@ jobs:
           pnpm install --lockfile-only --store-dir ../../store-lock
           pnpm install --frozen-lockfile --store-dir ../../store-empty
           pnpm build
+          # The build stamp names the commit of this run and the version of the packed kit.
+          jq -e --arg site "${GITHUB_SHA::7}" --arg kit "$(jq -r .version ../../../../docs-kit/package.json)" '.site == $site and .kit == $kit and (.built | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))' dist/build.json
           pnpm test
           pnpm typecheck
           pnpm lint:docs
