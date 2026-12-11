@@ -92,7 +92,7 @@ The tools run in Docker:
 
 - `kit`: the tests of the kit, and the render test of the social cards in the Puppeteer image of `config.puppeteer`;
 - `fixture`: the shared workflow (`.github/workflows/docs-site.yml`) on the fixture, with no publish;
-- `sites`: each site of `sites.json`, built with the packed kit of the commit. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
+- `sites`: each site of `sites.json`, built with the packed kit of the commit. Then its social cards render in the Puppeteer image of that kit, and `docs-kit check-og` checks them. A failed build or check fails the run. The compare with the build on the pinned kit of the site is in the job summary: read it before the merge;
 - `install`: a copy of the fixture builds, checks, type-checks and lints with the packed kit of the commit (`pnpm pack`: the file of a release), from a new lock into an empty store, as the CI of a site does. A file that the `files` list of `docs-kit/package.json` leaves out fails here (the `kit` and `fixture` jobs use the kit folder).
 
 `.github/workflows/docs-kit-release.yml` runs on the push of a `kit-v*` tag: see "Release a kit version".

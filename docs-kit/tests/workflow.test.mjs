@@ -225,6 +225,21 @@ test("the sites job is a matrix of sites.json, skipped for an empty list", () =>
   assert.doesNotMatch(workflow, /run: .*\$\{\{ matrix\./);
 });
 
+test("the sites job renders and checks the cards of the site on this kit", () => {
+  // check-sites.mjs runs where there is no Docker (docs-kit/run), so the cards are a step of the job.
+  const workflow = kit();
+  const job = workflow.slice(workflow.indexOf("\n  sites:\n"), workflow.indexOf("\n  install:\n"));
+
+  assert.match(job, /jq -r --arg site "\$SITE" '\.\[\] \| select\(\.name == \$site\) \| \.folder' docs-kit\/sites\.json/);
+  assert.match(job, /ghcr\.io\/puppeteer\/puppeteer:\$\(jq -r \.config\.puppeteer "\$docs\/node_modules\/@phalcon\/docs-kit\/package\.json"\)/);
+  const gate = job.indexOf("scripts/check-sites.mjs");
+  const cards = job.indexOf("node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards");
+  const check = job.indexOf("pnpm exec docs-kit check-og");
+  assert.ok(gate >= 0 && gate < cards && cards < check, "the cards render after the gate, then check-og");
+  assert.equal(job.match(/\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n/g)?.length, 2, "the site goes through env:");
+  assert.doesNotMatch(job, /if: always\(\)/);
+});
+
 test("the install job builds and checks the fixture with the packed kit, from a new lock into an empty store", () => {
   // The sites install the packed kit: a file that the files list leaves out must fail here (#222).
   const workflow = kit();

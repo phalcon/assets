@@ -134,6 +134,22 @@ jobs:
           SITE: ${{ matrix.site }}
         run: node scripts/check-sites.mjs "$SITE"
 
+      - name: Render and check the social cards of the site on this kit
+        # The folder that check-sites.mjs built, with the packed kit of this
+        # commit: the cards render in the Puppeteer image of that kit, as in
+        # the shared workflow. Chrome keeps its profile in node_modules/.cache/og.
+        working-directory: .
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          docs="$PWD/.tmp/sites/$SITE/$(jq -r --arg site "$SITE" '.[] | select(.name == $site) | .folder' docs-kit/sites.json)"
+          docker run --rm --shm-size=2g -u "$(id -u):$(id -g)" \
+            -e HOME=/docs/node_modules/.cache/og -e TMPDIR=/docs/node_modules/.cache/og \
+            -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer \
+            -v "$docs:/docs" -w /docs "ghcr.io/puppeteer/puppeteer:$(jq -r .config.puppeteer "$docs/node_modules/@phalcon/docs-kit/package.json")" \
+            node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards
+          cd "$docs" && pnpm exec docs-kit check-og
+
   install:
     # The sites install the packed kit (pnpm pack: the files list of
     # docs-kit/package.json). A copy of the fixture builds and checks with the

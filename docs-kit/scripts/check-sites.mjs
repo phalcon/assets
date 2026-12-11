@@ -12,8 +12,9 @@
  * has, as a `file:` dependency) and the gate:
  * its shared files (`docs-kit sync` of this kit), a new
  * install, build, `docs-kit test`, the nimbus lint, `nimbus check` and the
- * icon check. The social cards need the Puppeteer image: the fixture job of
- * the shared workflow checks them. Last, the report: the compare of the two
+ * icon check. The social cards need the Puppeteer image: the sites job of the
+ * kit CI renders and checks them after this script, in the folder of the site.
+ * Last, the report: the compare of the two
  * builds (scripts/compare-dist.mjs). A failed gate fails the run; the report is
  * for a person to read. With GITHUB_STEP_SUMMARY, the report also goes there.
  */

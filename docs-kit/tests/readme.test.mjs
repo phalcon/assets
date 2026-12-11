@@ -75,4 +75,5 @@ test("the README names the render test of the social cards", () => {
 
   assert.ok(section(kit, "**Local commands.**").includes("docs-kit/tests/cards.render.mjs"), "the local command");
   assert.ok(section(kit, "**CI.**").includes("render test"), "the kit job");
+  assert.ok(section(kit, "**CI.**").includes("check-og"), "the cards of the sites job");
 });
