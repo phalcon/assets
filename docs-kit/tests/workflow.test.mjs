@@ -3,14 +3,43 @@
 // (.github/workflows/docs-kit-release.yml) and of the caller of a site
 // (starter/new/docs.yml). From the workflow tests of the crest docs site.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const shared = () => read("../../.github/workflows/docs-site.yml");
 const kit = () => read("../../.github/workflows/docs-kit.yml");
 const release = () => read("../../.github/workflows/docs-kit-release.yml");
 const caller = () => read("../starter/new/docs.yml");
+
+/** A Puppeteer image name with a written tag. The workflows and the usage comments read the tag: `:$(jq ...)`. */
+const LITERAL_TAG = /puppeteer\/puppeteer:(?!\$\()/;
+
+/** The files under the folder (recursive), with no node_modules/ and no .tmp/ folder. */
+function filesUnder(folder) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      return ["node_modules", ".tmp"].includes(entry.name) ? [] : filesUnder(path);
+    }
+
+    return entry.isFile() ? [path] : [];
+  });
+}
+
+/** The workflows and the kit files (not docs-kit/CHANGELOG.md) that have a literal Puppeteer tag, from the root. */
+function filesWithLiteralTag() {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const workflows = join(root, ".github/workflows");
+  const files = [
+    ...readdirSync(workflows).filter((name) => name.endsWith(".yml")).map((name) => join(workflows, name)),
+    ...filesUnder(join(root, "docs-kit")).filter((path) => path !== join(root, "docs-kit/CHANGELOG.md")),
+  ];
+
+  return files.filter((path) => LITERAL_TAG.test(readFileSync(path, "utf8"))).map((path) => relative(root, path));
+}
 
 test("the shared workflow is a reusable workflow with the inputs of a site", () => {
   const workflow = shared();
@@ -90,7 +119,7 @@ test("the shared workflow checks the site before it publishes, in this order", (
 });
 
 test("the shared workflow renders the social cards in the Puppeteer image", () => {
-  assert.match(shared(), /-v "\$PWD:\/docs" -w \/docs ghcr\.io\/puppeteer\/puppeteer:25\.12\.0\n\s+node node_modules\/@phalcon\/docs-kit\/bin\/docs-kit\.mjs cards\n/);
+  assert.match(shared(), /-v "\$PWD:\/docs" -w \/docs "ghcr\.io\/puppeteer\/puppeteer:\$\(jq -r \.config\.puppeteer node_modules\/@phalcon\/docs-kit\/package\.json\)"\n\s+node node_modules\/@phalcon\/docs-kit\/bin\/docs-kit\.mjs cards\n/);
 });
 
 test("the shared workflow publishes only a run of the default branch that is not a pull request, and only with the publish input", () => {
@@ -157,8 +186,28 @@ test("the kit job runs the render test of the cards in the Puppeteer image, afte
 
   assert.ok(step > job.indexOf("run: pnpm test"), "a step after the tests");
   assert.match(job.slice(step), /\n {8}working-directory: \.\n/, "at the root of the repository");
-  assert.ok(job.includes('-v "$PWD:/repo" -w /repo ghcr.io/puppeteer/puppeteer:25.12.0'), "the Puppeteer image");
+  assert.ok(job.includes('-v "$PWD:/repo" -w /repo "ghcr.io/puppeteer/puppeteer:$(jq -r .config.puppeteer docs-kit/package.json)"'), "the Puppeteer image");
   assert.ok(job.includes("node --test docs-kit/tests/cards.render.mjs"), "the render test");
+});
+
+test("the Puppeteer version is config.puppeteer of the kit package, X.Y.Z", () => {
+  const kitPackage = JSON.parse(read("../package.json"));
+
+  assert.match(kitPackage.config?.puppeteer ?? "", /^\d+\.\d+\.\d+$/);
+});
+
+test("the literal tag check finds a version and a name tag, not the read of the field", () => {
+  // The image name is put together, so that this file has no literal tag.
+  const image = ["ghcr.io", "puppeteer", "puppeteer"].join("/");
+
+  assert.ok(LITERAL_TAG.test(`${image}:25.12.0`), "a version");
+  assert.ok(LITERAL_TAG.test(`${image}:latest`), "a name tag");
+  assert.ok(!LITERAL_TAG.test(`${image}:$(jq -r .config.puppeteer docs-kit/package.json)`), "the read of the field");
+});
+
+test("no workflow and no kit file has a literal Puppeteer tag", () => {
+  // The version is only in config.puppeteer of docs-kit/package.json. The changelog keeps the history.
+  assert.deepEqual(filesWithLiteralTag(), []);
 });
 
 test("the sites job is a matrix of sites.json, skipped for an empty list", () => {

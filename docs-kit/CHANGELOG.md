@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Changed
+
+- The Puppeteer version of the social cards is in one place, `config.puppeteer` of `docs-kit/package.json`. The shared workflow and the kit CI read it, and `docs-kit/update puppeteer` moves it. A run of `docs-kit/update` with no package shows the newest Puppeteer. [#238](https://github.com/phalcon/assets/issues/238)
+
 ## [2.1.1](https://github.com/phalcon/assets/releases/tag/kit-v2.1.1) (2026-12-09)
 
 ### Fixed

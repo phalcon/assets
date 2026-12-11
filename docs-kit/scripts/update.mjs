@@ -6,7 +6,9 @@
  * 1. Each named package moves to the given version, or to the newest version.
  *    A new major moves only with its version. The new spec keeps the prefix
  *    of the old spec (none, ~ or ^), and docs-kit/CHANGELOG.md gets one line
- *    for each move under "## [Unreleased]" / "### Changed".
+ *    for each move under "## [Unreleased]" / "### Changed". The name
+ *    puppeteer is the version of the Puppeteer image of the social cards
+ *    (config.puppeteer), and it moves in the same way.
  * 2. pnpm install in docs-kit/.
  * 3. A nimbus-docs move (or --reviewed): "migrate --dry-run". With migrations
  *    or required reviews, stop: a person makes them in the kit, then runs
@@ -16,8 +18,8 @@
  * 5. The changed files, and the next step (docs-kit/release).
  *
  * With no package, it does steps 2 and 4 (for example after a change by hand
- * of pnpm-workspace.yaml), prints "pnpm outdated", then does step 5. It never
- * commits.
+ * of pnpm-workspace.yaml), prints "pnpm outdated" and the newest Puppeteer,
+ * then does step 5. It never commits.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -25,6 +27,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NIMBUS = "@cloudflare/nimbus-docs";
+const PUPPETEER = "puppeteer";
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const RESTORE = "To go back: git checkout -- docs-kit docs-kit-fixture";
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -216,12 +219,17 @@ export async function update({ repoRoot, args, run, latest, print }) {
   // Check each package before a write.
   const packageFile = join(kit, "package.json");
   let packageText = readFileSync(packageFile, "utf8");
-  const dependencies = JSON.parse(packageText).dependencies ?? {};
+  const kitPackage = JSON.parse(packageText);
+  const dependencies = kitPackage.dependencies ?? {};
   const moves = [];
   for (const { name, version } of request.packages) {
-    const oldSpec = dependencies[name];
+    const oldSpec = name === PUPPETEER ? kitPackage.config?.puppeteer : dependencies[name];
     if (oldSpec === undefined) {
-      print(`${name} is not a dependency of docs-kit/package.json`);
+      print(
+        name === PUPPETEER
+          ? "docs-kit/package.json has no config.puppeteer"
+          : `${name} is not a dependency of docs-kit/package.json`,
+      );
 
       return 1;
     }
@@ -312,6 +320,11 @@ export async function update({ repoRoot, args, run, latest, print }) {
   if (request.packages.length === 0 && !request.reviewed) {
     print("pnpm outdated (information):");
     print(listing("pnpm outdated", run("pnpm", ["outdated"], kit)));
+    try {
+      print(`puppeteer (information): ${kitPackage.config?.puppeteer}, newest ${await latest(PUPPETEER)}`);
+    } catch {
+      print("warning: cannot read the newest version of puppeteer");
+    }
   }
 
   print("Changed files:");

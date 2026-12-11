@@ -37,7 +37,7 @@ const OUTDATED = {
   registry: [{ slug: "popover", upstream: "behind" }],
 };
 
-const PACKAGE = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "dependencies": {\n    "@cloudflare/nimbus-docs": "0.20.0",\n    "astro": "~7.3.8"\n  }\n}\n';
+const PACKAGE = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "config": {\n    "puppeteer": "25.12.0"\n  },\n  "dependencies": {\n    "@cloudflare/nimbus-docs": "0.20.0",\n    "astro": "~7.3.8"\n  }\n}\n';
 
 /** The name of a recorded call: "fixture " for the fixture folder, then the command without "pnpm exec". */
 function callName({ command, args, cwd }) {
@@ -56,14 +56,15 @@ function read(repo, file) {
  *
  * @param {string} name The work folder.
  * @param {string[]} args The arguments of docs-kit/update.
- * @param {{ latest?: string, migrate?: object, fail?: string|string[], dirty?: string }} options The newest version,
- *   the migrate report, the names of the calls that fail, and the changes in the kit folders before the run.
+ * @param {{ latest?: string, latestError?: Error, migrate?: object, fail?: string|string[], dirty?: string,
+ *   packageText?: string }} options The newest version (or the error of its read), the migrate report, the names of
+ *   the calls that fail, the changes in the kit folders before the run, and the text of docs-kit/package.json.
  */
 async function runUpdate(name, args, options) {
   const repo = workFolder(name);
   mkdirSync(join(repo, "docs-kit"), { recursive: true });
   mkdirSync(join(repo, "docs-kit-fixture/docs"), { recursive: true });
-  writeFileSync(join(repo, "docs-kit/package.json"), PACKAGE);
+  writeFileSync(join(repo, "docs-kit/package.json"), options.packageText ?? PACKAGE);
   writeFileSync(join(repo, "docs-kit/CHANGELOG.md"), CHANGELOG);
 
   const calls = [];
@@ -97,7 +98,13 @@ async function runUpdate(name, args, options) {
     repoRoot: repo,
     args,
     run,
-    latest: async () => options.latest,
+    latest: async () => {
+      if (options.latestError !== undefined) {
+        throw options.latestError;
+      }
+
+      return options.latest;
+    },
     print: (line) => lines.push(line),
   });
 
@@ -259,4 +266,54 @@ test("no packages: install, fixture, outdated", async () => {
     "git status --short",
   ]);
   assert.match(printed, /astro {2}7\.3\.8 {2}7\.4\.14/);
+});
+
+test("puppeteer moves config.puppeteer, with a changelog line", async () => {
+  const { calls, code, printed, repo } = await runUpdate("update-puppeteer", ["puppeteer"], { latest: "25.13.0" });
+
+  assert.equal(code, 0, printed);
+  assert.equal(JSON.parse(read(repo, "docs-kit/package.json")).config.puppeteer, "25.13.0");
+  assert.match(printed, /puppeteer: 25\.12\.0 -> 25\.13\.0/);
+  assert.ok(read(repo, "docs-kit/CHANGELOG.md").includes("- `puppeteer` from `25.12.0` to `25.13.0`."));
+  assert.deepEqual(calls.map(callName), [
+    BEFORE,
+    "pnpm install",
+    "fixture pnpm install --force",
+    "fixture docs-kit sync",
+    "git status --short",
+  ]);
+});
+
+test("a new Puppeteer major needs its version, and nothing is written", async () => {
+  const { calls, code, printed, repo } = await runUpdate("update-puppeteer-major", ["puppeteer"], { latest: "26.0.0" });
+
+  assert.equal(code, 1);
+  assert.match(printed, /puppeteer 26\.0\.0 is a new major: name the version \(puppeteer@26\.0\.0\)/);
+  assert.equal(read(repo, "docs-kit/package.json"), PACKAGE);
+  assert.deepEqual(calls, []);
+});
+
+test("puppeteer with no config.puppeteer stops, and nothing is written", async () => {
+  const packageText = '{\n  "name": "@phalcon/docs-kit",\n  "version": "2.0.0",\n  "dependencies": {}\n}\n';
+  const { calls, code, printed, repo } = await runUpdate("update-puppeteer-none", ["puppeteer"], { packageText });
+
+  assert.equal(code, 1);
+  assert.match(printed, /docs-kit\/package\.json has no config\.puppeteer/);
+  assert.equal(read(repo, "docs-kit/package.json"), packageText);
+  assert.deepEqual(calls, []);
+});
+
+test("no packages: the Puppeteer line after pnpm outdated", async () => {
+  const { code, printed } = await runUpdate("update-none-puppeteer", [], { latest: "25.13.0" });
+
+  assert.equal(code, 0, printed);
+  assert.match(printed, /puppeteer \(information\): 25\.12\.0, newest 25\.13\.0/);
+});
+
+test("no packages and no newest Puppeteer: a warning, and the run goes on", async () => {
+  const { code, printed } = await runUpdate("update-none-offline", [], { latestError: new Error("offline") });
+
+  assert.equal(code, 0, printed);
+  assert.match(printed, /warning: cannot read the newest version of puppeteer/);
+  assert.match(printed, /Changed files:/);
 });

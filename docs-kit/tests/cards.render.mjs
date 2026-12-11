@@ -5,7 +5,7 @@
 //
 //   docker run --rm --shm-size=2g -u "$(id -u):$(id -g)" -e HOME=/repo/.tmp/og \
 //     -e TMPDIR=/repo/.tmp/og -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer \
-//     -v "$PWD:/repo" -w /repo ghcr.io/puppeteer/puppeteer:25.12.0 \
+//     -v "$PWD:/repo" -w /repo "ghcr.io/puppeteer/puppeteer:$(jq -r .config.puppeteer docs-kit/package.json)" \
 //     node --test docs-kit/tests/cards.render.mjs
 //
 // The name is not *.test.mjs: `pnpm test` runs in an image with no Chrome.

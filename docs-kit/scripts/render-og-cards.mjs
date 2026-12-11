@@ -11,7 +11,7 @@
  *
  *   docker run --rm --shm-size=2g -u "$(id -u):$(id -g)" -e HOME=/docs/node_modules/.cache/og \
  *     -e TMPDIR=/docs/node_modules/.cache/og -e PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer \
- *     -v "$PWD:/docs" -w /docs ghcr.io/puppeteer/puppeteer:25.12.0 \
+ *     -v "$PWD:/docs" -w /docs "ghcr.io/puppeteer/puppeteer:$(jq -r .config.puppeteer node_modules/@phalcon/docs-kit/package.json)" \
  *     node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards
  */
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";

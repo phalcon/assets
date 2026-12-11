@@ -39,6 +39,7 @@ test("the dependency update uses docs-kit/update and commits the lock files of t
 
   assert.ok(update.includes("docs-kit/update"), "the update command");
   assert.ok(update.includes("docs-kit/update --reviewed"), "the update after the nimbus reviews");
+  assert.ok(update.includes("docs-kit/update puppeteer"), "the Puppeteer update");
   assert.ok(update.includes("docs-kit-fixture/docs/pnpm-lock.yaml"), "the fixture lock");
   assert.ok(update.includes("docs-kit/pnpm-lock.yaml"), "the kit lock");
 });

@@ -102,7 +102,9 @@ The tools run in Docker:
    - for each package, it sets the newest version (or the given version, `X.Y.Z`) in `docs-kit/package.json`, with the prefix of the old version (`~`, `^` or none), and adds a line under `## [Unreleased]` of `docs-kit/CHANGELOG.md`. A new major moves only with its version (`astro@8.0.0`);
    - it installs the kit, then the fixture (`pnpm install --force` and `docs-kit sync` in `docs-kit-fixture/docs`), and lists the changed files. It does not commit.
 
-   With no package, it installs the kit and the fixture, and shows `pnpm outdated` (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
+   `docs-kit/update puppeteer` moves `config.puppeteer` of `docs-kit/package.json` in the same way. It is the version of the Puppeteer image that renders the social cards, and both workflows read it.
+
+   With no package, it installs the kit and the fixture, and shows `pnpm outdated` and the newest Puppeteer (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
 2. For a nimbus-docs move, it runs `nimbus-docs migrate --dry-run`:
    - with no migration and no required review, it records the version in `docs-kit/nimbus.json` (`migrate --yes`), and adds the optional reviews to the changelog line;
    - else it stops before the fixture. Read the reviews (`docs-kit/run pnpm exec nimbus-docs migrate --dry-run`) and make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`. Then `docs-kit/update --reviewed` records the version and installs the fixture.
