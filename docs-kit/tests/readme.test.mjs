@@ -43,6 +43,20 @@ test("a move builds the baseline and reads the values before it removes the old 
   assert.ok(steps.indexOf("src/lib/site.mjs") >= 0 && steps.indexOf("src/lib/site.mjs") < remove, "the values come before the delete");
 });
 
+test("the move steps give each command in a form that runs", () => {
+  // A person with only the README runs these: the cards, their check, the site check and the delete.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+
+  for (const command of [
+    "git rm -r --ignore-unmatch",
+    "node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards",
+    "pnpm exec docs-kit check-og",
+    "docs-kit/run node scripts/check-sites.mjs",
+  ]) {
+    assert.ok(steps.includes(command), `the move steps have no ${command}`);
+  }
+});
+
 test("the dependency update uses docs-kit/update and commits the lock files of the kit and of the fixture", () => {
   // The fixture lock records the dependencies of the kit; with an old lock, the fixture builds on the old nimbus.
   const update = section(read("../../README.md"), "**Update the kit dependencies and nimbus-docs.**");
