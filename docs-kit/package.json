@@ -1,6 +1,6 @@
 {
   "name": "@phalcon/docs-kit",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "The shared base of the Phalcon documentation sites (Astro and nimbus-docs).",
   "license": "BSD-3-Clause",
   "private": true,

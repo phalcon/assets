@@ -2,6 +2,22 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [2.3.0](https://github.com/phalcon/assets/releases/tag/kit-v2.3.0) (2026-12-11)
+
+### Added
+
+- Each site publishes a build stamp, `/build.json`: the site commit (`GITHUB_SHA`, or `local`), the kit version and the build time (UTC). `curl https://<site>/build.json` shows the build that is live. `compare-dist.mjs` does not compare it. [#250](https://github.com/phalcon/assets/issues/250)
+- crest is in `docs-kit/sites.json`: the kit CI builds and checks it. [#250](https://github.com/phalcon/assets/issues/250)
+
+### Changed
+
+- The shared docs workflow uses `actions/setup-node` v7.2.0. [#250](https://github.com/phalcon/assets/issues/250)
+- The README steps to move a site to the kit, from the move of crest: the baseline build and the values come first, the old files are removed with `git rm -r`, where the kit files come from, the port, the `README.md` and `AGENT.md` of the site, the publish branch, the compare with newer Astro and nimbus versions, and the steps after the merge. [#250](https://github.com/phalcon/assets/issues/250)
+
+### Fixed
+
+- `compare-dist.mjs` prints its report when it runs through the `node_modules/@phalcon/docs-kit` link of a site (it printed nothing). [#250](https://github.com/phalcon/assets/issues/250)
+
 ## [2.2.1](https://github.com/phalcon/assets/releases/tag/kit-v2.2.1) (2026-12-11)
 
 ### Fixed

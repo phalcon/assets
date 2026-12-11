@@ -9,12 +9,14 @@
  * - the scope ids that Astro makes from the path of a component
  *   (`astro-cid-<id>`, `data-astro-transition-scope="astro-<id>-`).
  *
+ * `build.json`, the build stamp, is not compared: it changes on each build.
+ *
  *   node scripts/compare-dist.mjs <baseline dist> <candidate dist>
  *
  * It prints the three lists, and the first changed lines of each changed text
  * file. It is a report: the exit code is 0.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +33,7 @@ const keyOf = (path) => path.replace(HASHED, "$1.$2");
 function filesOf(folder) {
   return readdirSync(folder, { recursive: true })
     .map((path) => String(path).split("\\").join("/"))
-    .filter((path) => statSync(join(folder, path)).isFile())
+    .filter((path) => path !== "build.json" && statSync(join(folder, path)).isFile())
     .sort();
 }
 
@@ -118,7 +120,8 @@ export function report(baseline, candidate, result) {
   return lines;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Real paths: in a site, node_modules/@phalcon/docs-kit is a link to the kit.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [baseline, candidate] = process.argv.slice(2);
   if (!baseline || !candidate) {
     console.error("Usage: node scripts/compare-dist.mjs <baseline dist> <candidate dist>");

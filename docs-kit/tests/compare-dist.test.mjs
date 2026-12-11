@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { compareDist, report } from "../scripts/compare-dist.mjs";
 import { workFolder } from "./support.mjs";
@@ -91,3 +93,26 @@ test("the report lines hide the scope ids, so that they show the change", () => 
 
   assert.deepEqual(lines.filter((line) => line.startsWith("    ")), ["    - a</p>", "    + b</p>"]);
 });
+
+test("the build stamp is not a change: it differs on each build", () => {
+  const [baseline, candidate] = builds(
+    "compare-stamp",
+    { "build.json": '{"site":"local","kit":"2.2.1","built":"2026-12-11T20:00:00Z"}\n', "index.html": "<p>a</p>" },
+    { "build.json": '{"site":"local","kit":"2.3.0","built":"2026-12-11T21:00:00Z"}\n', "index.html": "<p>a</p>" },
+  );
+
+  assert.deepEqual(compareDist(baseline, candidate), NONE);
+});
+
+test("the script prints its report when it runs through a link, as from node_modules of a site", () => {
+  // pnpm links the kit into a site: process.argv[1] is the path of the link, not of the file.
+  const [baseline, candidate] = builds("compare-link", { "index.html": "<p>a</p>" }, { "index.html": "<p>b</p>" });
+  const link = join(dirname(baseline), "compare-dist.mjs");
+  symlinkSync(fileURLToPath(new URL("../scripts/compare-dist.mjs", import.meta.url)), link);
+
+  const result = spawnSync(process.execPath, [link, baseline, candidate], { encoding: "utf8" });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /changed: 1\n {2}index\.html/);
+});
+
