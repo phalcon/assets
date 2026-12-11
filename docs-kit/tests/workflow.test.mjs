@@ -29,13 +29,17 @@ function filesUnder(folder) {
   });
 }
 
-/** The workflows and the kit files (not docs-kit/CHANGELOG.md) that have a literal Puppeteer tag, from the root. */
+/**
+ * The workflows, the kit files (not docs-kit/CHANGELOG.md) and the assets scripts that have a literal Puppeteer tag,
+ * from the root.
+ */
 function filesWithLiteralTag() {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const workflows = join(root, ".github/workflows");
   const files = [
     ...readdirSync(workflows).filter((name) => name.endsWith(".yml")).map((name) => join(workflows, name)),
     ...filesUnder(join(root, "docs-kit")).filter((path) => path !== join(root, "docs-kit/CHANGELOG.md")),
+    ...filesUnder(join(root, "scripts")),
   ];
 
   return files.filter((path) => LITERAL_TAG.test(readFileSync(path, "utf8"))).map((path) => relative(root, path));
@@ -205,7 +209,7 @@ test("the literal tag check finds a version and a name tag, not the read of the 
   assert.ok(!LITERAL_TAG.test(`${image}:$(jq -r .config.puppeteer docs-kit/package.json)`), "the read of the field");
 });
 
-test("no workflow and no kit file has a literal Puppeteer tag", () => {
+test("no workflow, no kit file and no assets script has a literal Puppeteer tag", () => {
   // The version is only in config.puppeteer of docs-kit/package.json. The changelog keeps the history.
   assert.deepEqual(filesWithLiteralTag(), []);
 });
