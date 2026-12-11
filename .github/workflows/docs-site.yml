@@ -41,10 +41,12 @@ jobs:
       - name: Checkout repository
         # No token in .git/config: the install, the tests and the build run the
         # code of packages and of assets.phalcon.io. The publish step gives the
-        # token to its push only.
+        # token to its push only. The full history: nimbus reads the date of
+        # each page from git, and gives no dates in a shallow clone.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

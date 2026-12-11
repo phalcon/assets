@@ -71,6 +71,10 @@ test("the shared workflow has one job, site: a pull request run builds and check
   assert.doesNotMatch(workflow, /\n {2}publish:\n/);
 });
 
+test("the shared workflow checks out the full history, so that nimbus gives the git dates of the pages", () => {
+  assert.match(shared(), /\n {8}uses: actions\/checkout@[0-9a-f]{40} # v\S+\n {8}with:\n {10}persist-credentials: false\n {10}fetch-depth: 0\n/);
+});
+
 test("the shared workflow gets the design tools and the design files before the tests", () => {
   // The tests and the build must see the files that the deploy publishes, checked by the tools that the build uses.
   const workflow = shared();
