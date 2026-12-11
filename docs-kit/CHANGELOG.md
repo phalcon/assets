@@ -2,7 +2,7 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [Unreleased]
+## [2.2.1](https://github.com/phalcon/assets/releases/tag/kit-v2.2.1) (2026-12-11)
 
 ### Fixed
 
