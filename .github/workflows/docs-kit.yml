@@ -2,7 +2,8 @@ name: Docs kit
 
 # The checks of the docs kit (docs-kit/): its tests, the shared workflow on the
 # fixture site (docs-kit-fixture/), and the build of each site on the kit
-# (docs-kit/sites.json) with the kit of this commit, before a tag.
+# (docs-kit/sites.json) with the kit of this commit, before a tag. The two
+# assets scripts are here because a kit test checks their Puppeteer tag.
 on:
   push:
     paths:
@@ -11,6 +12,8 @@ on:
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
       - '.github/workflows/docs-kit-release.yml'
+      - 'scripts/favicons/render.mjs'
+      - 'scripts/social/render.mjs'
   pull_request:
     paths:
       - 'docs-kit/**'
@@ -18,6 +21,8 @@ on:
       - '.github/workflows/docs-site.yml'
       - '.github/workflows/docs-kit.yml'
       - '.github/workflows/docs-kit-release.yml'
+      - 'scripts/favicons/render.mjs'
+      - 'scripts/social/render.mjs'
   workflow_dispatch:
 
 # Nothing here publishes: the fixture job calls the shared workflow with

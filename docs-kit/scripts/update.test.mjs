@@ -655,18 +655,28 @@ test("overridesOf reads a spec with a comment at the end of the line", () => {
 });
 
 test("a lock that the check cannot read gives a warning, not no longer needed", async () => {
-  const { code, printed } = await runUpdate("update-overrides-unreadable", [], {
-    latest: "26.1.0",
-    workspaceText: WORKSPACE,
-    scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": "" },
-  });
+  // Each lock fails one line of the check, as the readers of the lock read the lines.
+  const locks = {
+    "an empty lock": "",
+    "a lock of version 6.0": "lockfileVersion: '6.0'\n\npackages:\n\n  /css-what@6.1.0:\n    resolution: {integrity: sha512-x}\n",
+    "a lock with no packages section": "lockfileVersion: '9.0'\n\nimporters: {}\n",
+    "a lock with CRLF line ends": CROSS_SPAWN_LOCK.replaceAll("\n", "\r\n"),
+    "a packages line with a space at the end": CROSS_SPAWN_LOCK.replace("\npackages:\n", "\npackages: \n"),
+  };
+  for (const [index, [label, lock]] of Object.entries(locks).entries()) {
+    const { code, printed } = await runUpdate(`update-overrides-unreadable-${index}`, [], {
+      latest: "26.1.0",
+      workspaceText: WORKSPACE,
+      scratchLocks: { "cross-spawn": CROSS_SPAWN_LOCK, "css-what": lock },
+    });
 
-  assert.equal(code, 0, printed);
-  assert.ok(
-    printed.includes("warning: cannot check override css-what: the lock is not a pnpm lock of version 9.0 with a packages section"),
-    printed,
-  );
-  assert.ok(!printed.includes("override css-what ^8.1.0 (information): no longer needed"), printed);
+    assert.equal(code, 0, `${label}: ${printed}`);
+    assert.ok(
+      printed.includes("warning: cannot check override css-what: the lock is not a pnpm lock of version 9.0 with a packages section"),
+      `${label}: ${printed}`,
+    );
+    assert.ok(!printed.includes("override css-what ^8.1.0 (information): no longer needed"), `${label}: ${printed}`);
+  }
 });
 
 test("an empty line in the overrides block: the read goes on, and the comment starts again", () => {
@@ -694,6 +704,7 @@ test("failureCause: the ERR_PNPM line, else stderr, else stdout, else no output"
   const error = "[ERR_PNPM_META_FETCH_FAIL] GET https://registry.npmjs.org/puppeteer: request failed";
 
   assert.equal(failureCause({ stdout: `${retry}\n${error}\n`, stderr: "" }), error);
+  assert.equal(failureCause({ stdout: `${error}\n`, stderr: "(node:1) Warning: a warning of Node\n" }), error);
   assert.equal(failureCause({ stdout: "out\n", stderr: "\nfirst\nsecond\n" }), "first");
   assert.equal(failureCause({ stdout: "\nonly stdout\n", stderr: "" }), "only stdout");
   assert.equal(failureCause({ stdout: "", stderr: "" }), "no output");

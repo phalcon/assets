@@ -163,9 +163,10 @@ test("every action is pinned by a 40-character SHA with a version comment", () =
   }
 });
 
-test("the kit workflow runs for a change of the kit, of the fixture or of the three workflows, and by hand", () => {
+test("the kit workflow runs for a change of the kit, of the fixture, of the three workflows or of the two assets scripts, and by hand", () => {
   const workflow = kit();
-  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n      - '.github/workflows/docs-kit-release.yml'\n";
+  const paths = "    paths:\n      - 'docs-kit/**'\n      - 'docs-kit-fixture/**'\n      - '.github/workflows/docs-site.yml'\n      - '.github/workflows/docs-kit.yml'\n      - '.github/workflows/docs-kit-release.yml'\n"
+    + "      - 'scripts/favicons/render.mjs'\n      - 'scripts/social/render.mjs'\n";
 
   assert.ok(workflow.includes(`\n  push:\n${paths}`), "push");
   assert.ok(workflow.includes(`\n  pull_request:\n${paths}`), "pull_request");
@@ -237,7 +238,7 @@ test("the sites job renders and checks the cards of the site on this kit", () =>
   const check = job.indexOf("pnpm exec docs-kit check-og");
   assert.ok(gate >= 0 && gate < cards && cards < check, "the cards render after the gate, then check-og");
   assert.equal(job.match(/\n {8}env:\n {10}SITE: \$\{\{ matrix\.site \}\}\n/g)?.length, 2, "the site goes through env:");
-  assert.doesNotMatch(job, /if: always\(\)/);
+  assert.doesNotMatch(job, /\n {8}(if|continue-on-error):/, "a step does not run after a failed step");
 });
 
 test("the install job builds and checks the fixture with the packed kit, from a new lock into an empty store", () => {

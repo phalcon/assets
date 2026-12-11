@@ -134,8 +134,9 @@ function checkOverride(repoRoot, run, workspace, override) {
     }
 
     const lockText = readFileSync(join(scratch, "pnpm-lock.yaml"), "utf8");
-    // A lock that the readers cannot read must not give "no longer needed".
-    if (!/^lockfileVersion: '9\.0'$/m.test(lockText) || !/^packages:\s*$/m.test(lockText)) {
+    // A lock that the readers cannot read must not give "no longer needed". The readers compare whole lines.
+    const lockLines = lockText.split("\n");
+    if (!lockLines.includes("lockfileVersion: '9.0'") || !lockLines.includes("packages:")) {
       return warning("the lock is not a pnpm lock of version 9.0 with a packages section");
     }
 
