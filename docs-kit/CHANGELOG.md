@@ -7,6 +7,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Changed
 
 - The Puppeteer version of the social cards is in one place, `config.puppeteer` of `docs-kit/package.json`. The shared workflow and the kit CI read it, and `docs-kit/update puppeteer` moves it. A run of `docs-kit/update` with no package shows the newest Puppeteer. [#238](https://github.com/phalcon/assets/issues/238)
+- `astro` from `~7.4.14` to `~7.5.0`. [#242](https://github.com/phalcon/assets/issues/242)
 
 ## [2.1.1](https://github.com/phalcon/assets/releases/tag/kit-v2.1.1) (2026-12-09)
 
