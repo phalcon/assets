@@ -140,8 +140,10 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
 
 1. Build the site as it is, before any change, and keep its `dist/` as the baseline of step 7 in a
    folder that git ignores and that Tailwind does not scan (for example `docs/.tmp/baseline-dist/`).
-   Make its cards first, with the card command of the site: then the compare of step 7 covers
-   `og.png` and `og/*.png` too. Note the default `PORT` of `docs/serve` (step 5).
+   After the build, and before you move `dist/`, make its cards with the card command of the site
+   (the social cards section of its `docs/README.md`, or the card step of its docs workflow): then
+   the compare of step 7 covers `og.png` and `og/*.png` too. Note the default `PORT` of
+   `docs/serve` (step 5).
 2. `src/lib/site.mjs`: the file of `starter/new/src/lib/site.mjs` with the values of the site (the
    table above): each `TODO`, and `STABLE_VERSIONS`, `PRERELEASES`, `DEPRECATED`,
    `GOOGLE_ANALYTICS_ID` and `CHANGELOG`, which have a value of the starter and no `TODO`. Do it
