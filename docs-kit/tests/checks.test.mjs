@@ -117,6 +117,20 @@ test("a version whose sidebar does not end with the changelog is a problem", asy
   assert.deepEqual(problems, ["1.0: the last link of the sidebar is not the changelog page (/1.0/changelog)"]);
 });
 
+test("a changelog release heading that the pages cannot read is a changelog problem", async () => {
+  const site = registeredSite("checks-changelog-format");
+  const changelog = join(site, "../CHANGELOG.md");
+  writeFileSync(
+    changelog,
+    readFileSync(changelog, "utf8").replace("## [1.0.0](https://github.com/phalcon/assets/releases/tag/v1.0.0) (2026-12-01)", "## Version 1.0.0"),
+  );
+
+  // The count check passes: the reader puts the release into [Unreleased].
+  assert.deepEqual(await problemsOf(site, "changelog"), [
+    'CHANGELOG.md:11: a second-level heading that is not "## [Unreleased]" or "## [X.Y.Z](https://github.com/phalcon/assets/releases/tag/vX.Y.Z) (YYYY-MM-DD)": ## Version 1.0.0',
+  ]);
+});
+
 test("a repository .gitignore without the generated files is a problem", async () => {
   const site = registeredSite("checks-gitignore");
   writeFileSync(join(site, "../.gitignore"), "docs/node_modules/\n");

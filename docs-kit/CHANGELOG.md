@@ -2,7 +2,15 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [Unreleased]
+## [2.4.0](https://github.com/phalcon/assets/releases/tag/kit-v2.4.0) (2026-12-11)
+
+### Added
+
+- `docs-kit test` checks the format of the changelog files: LF line ends, the title, one first-level heading, release headings with the tag link and the date, no reference in parentheses at the end of an entry, and the `[Unreleased]` link only with its heading. A release heading that the changelog pages cannot read is a problem. [#252](https://github.com/phalcon/assets/issues/252)
+
+### Changed
+
+- The shared docs workflow checks out the full history (`fetch-depth: 0`): the pages get their git dates (`Updated <date>`, the sitemap `lastmod`). [#252](https://github.com/phalcon/assets/issues/252)
 
 ### Fixed
 

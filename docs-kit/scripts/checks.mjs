@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { changelogPages, releases } from "./changelog.mjs";
+import { changelogPages, formatProblems, releases } from "./changelog.mjs";
 import { loadSite } from "./site.mjs";
 import { syncFiles } from "./sync.mjs";
 import { usedBySite } from "./token-sources.mjs";
@@ -141,7 +141,10 @@ function lastLink(items) {
   return item && "items" in item ? lastLink(item.items) : item;
 }
 
-/** Each version ends its sidebar with its changelog page, and each release of the changelog files is on one page. */
+/**
+ * Each version ends its sidebar with its changelog page, each changelog file has the format (`formatProblems`), and
+ * each release of the changelog files is on one page.
+ */
 function changelogProblems(siteRoot, site) {
   const { CHANGELOG, SITE_TITLE } = site.values;
   const sidebarProblems = site.versions
@@ -153,11 +156,13 @@ function changelogProblems(siteRoot, site) {
   }
 
   const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
+  const formatted = sources.flatMap(({ file, text }) => formatProblems(text, file, CHANGELOG));
   const total = sources.reduce((count, source) => count + releases(source.text, source.file).length, 0);
   const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE });
   const shown = [...pages.values()].reduce((count, page) => count + [...page.matchAll(/^## /gm)].length, 0);
+  const counted = shown === total ? [] : [`the changelog pages show ${shown} of the ${total} releases of the changelog files`];
 
-  return shown === total ? sidebarProblems : [...sidebarProblems, `the changelog pages show ${shown} of the ${total} releases of the changelog files`];
+  return [...sidebarProblems, ...formatted, ...counted];
 }
 
 /** The build and the dev server write the generated files first. */

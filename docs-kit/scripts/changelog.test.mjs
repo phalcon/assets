@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { changelogPage, changelogPages, folderOf, releases } from "./changelog.mjs";
+import { changelogPage, changelogPages, folderOf, formatProblems, releases } from "./changelog.mjs";
 
 const SITE = {
   name: "Phalcon Migrations",
@@ -190,4 +190,109 @@ test("changelogPage says so when a version has no release yet, and links to the 
 
   assert.ok(page.includes("The source is [`CHANGELOG-5.0.md`](https://github.com/phalcon/migrations/blob/master/CHANGELOG-5.0.md)"), "source");
   assert.match(page, /\nThis version has no release yet\.\n$/);
+});
+
+/** The values of the format tests: the repository and the branch of the site. */
+const FORMAT_SITE = { repository: "https://github.com/phalcon/crest", branch: "master" };
+const FORMAT_FILE = "CHANGELOG.md";
+
+/** The title and the sentence: lines 1 to 4. */
+const TITLE = ["# Changelog", "", "All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog].", ""];
+
+/** A changelog text: the title, then the lines from line 5. */
+const changelog = (...lines) => [...TITLE, ...lines, ""].join("\n");
+
+/** The problem of a second-level heading that is not a release, for crest. */
+const notARelease = (number, line) =>
+  `CHANGELOG.md:${number}: a second-level heading that is not "## [Unreleased]" or "## [X.Y.Z](https://github.com/phalcon/crest/releases/tag/vX.Y.Z) (YYYY-MM-DD)": ${line}`;
+
+const IN_FORMAT = changelog(
+  "## [Unreleased]",
+  "",
+  "### Added",
+  "",
+  "- Added a page. [#3](https://github.com/phalcon/crest/issues/3)",
+  "",
+  "```markdown",
+  "# Example",
+  "## Version 9",
+  "```",
+  "",
+  "## [1.0.0](https://github.com/phalcon/crest/releases/tag/v1.0.0) (2026-12-03)",
+  "",
+  "### Added",
+  "",
+  "- The first release. [#1](https://github.com/phalcon/crest/issues/1)",
+  "",
+  "[keep_a_changelog]: https://keepachangelog.com/en/1.1.0/",
+  "[Unreleased]: https://github.com/phalcon/crest/commits/master",
+);
+
+test("formatProblems: a changelog in the format has no problem, also with headings in a code block", () => {
+  assert.deepEqual(formatProblems(IN_FORMAT, FORMAT_FILE, FORMAT_SITE), []);
+});
+
+test("formatProblems: a line that ends with a carriage return is one problem, at the first such line, because the pages cannot read it", () => {
+  const problem = (number) => `CHANGELOG.md:${number}: the line ends with a carriage return (CRLF): the changelog pages read only LF line ends`;
+  const lines = IN_FORMAT.split("\n");
+  // Line 16: the heading of 1.0.0.
+  lines[15] = `${lines[15]}\r`;
+  const mixed = lines.join("\n");
+
+  assert.deepEqual(formatProblems(IN_FORMAT.replaceAll("\n", "\r\n"), FORMAT_FILE, FORMAT_SITE), [problem(1)]);
+  assert.deepEqual(formatProblems(mixed, FORMAT_FILE, FORMAT_SITE), [problem(16)]);
+  // The reason: the reader of the pages does not read the heading, and puts 1.0.0 into [Unreleased].
+  assert.deepEqual(releases(mixed, FORMAT_FILE).map((release) => release.name), ["Unreleased"]);
+});
+
+test("formatProblems: a file that does not start with the title and the sentence is one problem, also an empty file", () => {
+  const problem = 'CHANGELOG.md: the file does not start with "# Changelog", a blank line and "All notable changes are documented here."';
+
+  assert.deepEqual(formatProblems("# Change log\n\nAll notable changes are documented here.\n", FORMAT_FILE, FORMAT_SITE), [problem]);
+  assert.deepEqual(formatProblems("", FORMAT_FILE, FORMAT_SITE), [problem]);
+});
+
+test("formatProblems: each first-level heading after the title is a problem", () => {
+  const text = changelog("## [1.0.0](https://github.com/phalcon/crest/releases/tag/v1.0.0) (2026-12-03)", "", "# Notes");
+
+  assert.deepEqual(formatProblems(text, FORMAT_FILE, FORMAT_SITE), ["CHANGELOG.md:7: a first-level heading after the title: # Notes"]);
+});
+
+test("formatProblems: each second-level heading that is not a release is a problem", () => {
+  const headings = [
+    "## Version 1.1.0",
+    "## [1.0.0](https://github.com/phalcon/crest/releases/tag/v1.0.1) (2026-12-03)",
+    "## [0.9.0](https://githubXcom/phalcon/crest/releases/tag/v0.9.0) (2026-06-01)",
+    "## [0.8.0](https://github.com/phalcon/crest/releases/tag/v0.8.0)",
+  ];
+  const text = changelog(headings[0], "", headings[1], "", headings[2], "", headings[3]);
+
+  assert.deepEqual(formatProblems(text, FORMAT_FILE, FORMAT_SITE), [
+    notARelease(5, headings[0]),
+    notARelease(7, headings[1]),
+    notARelease(9, headings[2]),
+    notARelease(11, headings[3]),
+  ]);
+});
+
+test("formatProblems: an entry that ends with a reference in parentheses is a problem", () => {
+  const entry = "- Fixed the log ([#3](https://github.com/phalcon/crest/issues/3))";
+  const text = changelog("## [1.0.0](https://github.com/phalcon/crest/releases/tag/v1.0.0) (2026-12-03)", "", "### Fixed", "", entry);
+
+  assert.deepEqual(formatProblems(text, FORMAT_FILE, FORMAT_SITE), [`CHANGELOG.md:9: an entry ends with a reference in parentheses: ${entry}`]);
+});
+
+test("formatProblems: the Unreleased link is there only with its heading, for the branch of the site", () => {
+  const linkOnly = changelog(
+    "## [1.0.0](https://github.com/phalcon/crest/releases/tag/v1.0.0) (2026-12-03)",
+    "",
+    "[Unreleased]: https://github.com/phalcon/crest/commits/master",
+  );
+
+  assert.deepEqual(formatProblems(linkOnly, FORMAT_FILE, FORMAT_SITE), [
+    'CHANGELOG.md: the link "[Unreleased]: https://github.com/phalcon/crest/commits/master" is there without the heading "## [Unreleased]"',
+  ]);
+  assert.deepEqual(formatProblems(IN_FORMAT, FORMAT_FILE, { ...FORMAT_SITE, branch: "3.0.x" }), [
+    'CHANGELOG.md: the heading "## [Unreleased]" has no link "[Unreleased]: https://github.com/phalcon/crest/commits/3.0.x"',
+  ]);
 });

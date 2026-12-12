@@ -53,6 +53,12 @@ The repository root has `CHANGELOG.md` (the text of the changelog pages), the li
 `starter/new/gitignore.txt` in `.gitignore`, and the caller of the shared docs workflow,
 `.github/workflows/docs.yml`, pinned to the commit of the same kit tag as `docs/package.json`.
 
+`docs-kit test` checks the format of each changelog file: LF line ends; `# Changelog`, a blank line
+and "All notable changes are documented here." first; no other first-level heading; each second-level
+heading `## [Unreleased]` or `## [X.Y.Z](<repository>/releases/tag/vX.Y.Z) (YYYY-MM-DD)`; no
+reference in parentheses at the end of an entry; the line `[Unreleased]: <repository>/commits/<branch>`
+only with its heading. `<repository>` and `<branch>` are the `CHANGELOG` values of the site.
+
 ## The values: `src/lib/site.mjs`
 
 | Value | What it is |
@@ -213,3 +219,6 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
   `local` on a computer), the kit version and the build time (UTC), as
   `{"site":"51b427c","kit":"2.3.0","built":"2026-12-11T20:27:30Z"}`. It is the only file that
   changes on each build, and `compare-dist.mjs` does not compare it.
+- The docs workflow checks out the full history (`fetch-depth: 0`): each page shows the date of
+  the last commit that changed it (`Updated <date>`), and the sitemap has `lastmod`. A shallow clone
+  gives no dates. The full clone also gets the `production` branch: one commit, the built site.
