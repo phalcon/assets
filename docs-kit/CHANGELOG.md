@@ -2,6 +2,17 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- The docs CI of the kit builds and checks migrations (`sites.json`), as cli-options-parser and crest. [#254](https://github.com/phalcon/assets/issues/254)
+- The starter `AGENT.md` has the rules for writing pages: a bare `<` in MDX, the sidebar of a new page, the heading ids and the links. [#254](https://github.com/phalcon/assets/issues/254)
+
+### Changed
+
+- The README section "Move a site to the kit" has the gaps that the move of migrations found: `site.mjs` from the starter file; the cards of both builds before the compare; the chunk names with a path id that the compare does not hide; the stylesheet rule of an old comment; the commands of the site facts in the `phalcon-docs` image. [#254](https://github.com/phalcon/assets/issues/254)
+
 ## [2.4.0](https://github.com/phalcon/assets/releases/tag/kit-v2.4.0) (2026-12-11)
 
 ### Added

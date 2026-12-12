@@ -140,8 +140,10 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
 
 1. Build the site as it is, before any change, and keep its `dist/` as the baseline of step 7 in a
    folder that git ignores and that Tailwind does not scan (for example `docs/.tmp/baseline-dist/`).
-   Note the default `PORT` of `docs/serve` (step 5).
-2. `src/lib/site.mjs`: keep the values only (the table above). Do it before step 3, which deletes
+   Make its cards first, with the card command of the site: then the compare of step 7 covers
+   `og.png` and `og/*.png` too. Note the default `PORT` of `docs/serve` (step 5).
+2. `src/lib/site.mjs`: the file of `starter/new/src/lib/site.mjs` with the values of the site (the
+   table above) in place of `TODO`. Do it before step 3, which deletes
    the files that have the other values: the short name (`site.webmanifest.ts`, `check-icons.mjs`),
    the address and the repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image
    text and the analytics id (`googleAnalytics(…)` in `astro.config.ts`), the card texts
@@ -169,24 +171,20 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
    and `pnpm-lock.yaml`, then `pnpm install`; `pnpm exec docs-kit sync` must print
    `synced: no change`. `README.md` and `AGENT.md` of `docs/`: the files of `starter/new/`, with the
    facts of the site that are not about the old files (for example the blocks of a page that a
-   program of the site writes, which must not be edited by hand).
+   program of the site writes, which must not be edited by hand). A fact that names an old script
+   gets the `docs-kit` command, in the `phalcon-docs` image from the root of the repository: for
+   example `docs/scripts/new-version.sh 6.0 6.1` becomes
+
+   ```bash
+   docker run --rm -v "$PWD":/repo -w /repo/docs -e TMPDIR=/repo/docs/.tmp phalcon-docs pnpm exec docs-kit new-version 6.0 6.1
+   ```
 6. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
    `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`, pinned as for a new site.
    The shared workflow publishes to the branch `production` (input `deploy-branch`): if the old
    workflow publishes to another branch, give it in the caller (`with: deploy-branch: …`). The
    action pins now come from the kit: a site whose pins are newer than the pins of the kit goes
    back to the pins of the kit.
-7. `pnpm build` and `pnpm test`, then compare the build with the baseline:
-   `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <baseline> dist`. Expected: the
-   same files; the ids that Astro makes from a file path differ (hidden by the compare). When the
-   Astro or nimbus version of the kit is newer than the one of the site, the changes of those
-   versions differ too (for example the generator line and new attributes): check that each
-   changed line is one of them. The report shows the first 5 changed parts of each file: where it
-   stops, compare that file in full. `check-sites.mjs` cannot check the site before the move is
-   merged (it clones the default branch): run the checks in the site (`pnpm build`, `pnpm test`,
-   `pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`,
-   `pnpm exec docs-kit check-icons`), then the cards in the Puppeteer image of the kit, from
-   `docs/`:
+7. `pnpm build` and `pnpm test`, then the cards in the Puppeteer image of the kit, from `docs/`:
 
    ```bash
    docker run --rm --shm-size=2g -u "$(id -u):$(id -g)" \
@@ -196,7 +194,20 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
      node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards
    ```
 
-   Then `pnpm exec docs-kit check-og`.
+   Then `pnpm exec docs-kit check-og`, and compare the build with the baseline:
+   `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <baseline> dist`. Expected: the
+   same files; the ids that Astro makes from a file path differ: the compare hides them in the
+   pages and in `_astro/<name>.<hash>.<ext>`, but not in the name of a chunk
+   `_astro/<name>-<id>.<hash>.js` (for example `url-param-<id>`): that chunk is listed in both
+   builds, and each script that imports it is changed. Check that the two chunks have the same
+   `<hash>`. When the Astro or nimbus version of the kit is newer than the one of the site, the
+   changes of those versions differ too (for example the generator line and new attributes): check
+   that each changed line is one of them. A rule that a comment of the old stylesheet made can go
+   (for example `.bg-black\/40` in `Header.css`). The report shows the first 5 changed parts of
+   each file: where it stops, compare that file in full. `check-sites.mjs` cannot check the site
+   before the move is merged (it clones the default branch): run the other checks in the site
+   (`pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`,
+   `pnpm exec docs-kit check-icons`).
 8. After the merge: `curl https://<site>/build.json` shows the build that is live. Add the site to
    `docs-kit/sites.json` of phalcon/assets and run
    `docs-kit/run node scripts/check-sites.mjs <site>` from the root of phalcon/assets. In each

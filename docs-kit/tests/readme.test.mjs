@@ -52,8 +52,34 @@ test("the move steps give each command in a form that runs", () => {
     "node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards",
     "pnpm exec docs-kit check-og",
     "docs-kit/run node scripts/check-sites.mjs",
+    "phalcon-docs pnpm exec docs-kit new-version",
   ]) {
     assert.ok(steps.includes(command), `the move steps have no ${command}`);
+  }
+});
+
+test("a move makes the cards of both builds before the compare", () => {
+  // The compare covers og.png and og/*.png only when both builds have their cards.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+  const compare = steps.indexOf("compare-dist.mjs");
+
+  assert.ok(steps.slice(0, steps.indexOf("\n2. ")).includes("cards"), "the baseline has its cards");
+  assert.ok(compare >= 0 && steps.indexOf("docs-kit.mjs cards") < compare, "the cards of the move come before the compare");
+});
+
+test("a move writes src/lib/site.mjs from the starter file", () => {
+  // The old site.mjs has doc comments on the files that the move deletes.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+
+  assert.ok(steps.includes("starter/new/src/lib/site.mjs"), "the move names the starter site.mjs");
+});
+
+test("the starter AGENT.md has the rules for writing pages", () => {
+  // The old AGENT.md of crest and migrations had them; a site on the kit starts from the starter file.
+  const agent = read("../starter/new/AGENT.md");
+
+  for (const rule of ["&lt;", "github-slugger", "no sidebar", "https://docs.phalcon.io/latest/"]) {
+    assert.ok(agent.includes(rule), `the starter AGENT.md has no ${rule}`);
   }
 });
 
