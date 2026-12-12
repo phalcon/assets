@@ -6,15 +6,18 @@
  *
  * - a file of _astro/ named <name>.<hash>.<ext> is matched by <name>.<ext>, and
  *   the text files name it so;
+ * - a chunk of _astro/ named <name>-<id>.<hash>.js, with the id that Astro makes
+ *   from its path, is matched by <name>.js;
  * - the scope ids that Astro makes from the path of a component
  *   (`astro-cid-<id>`, `data-astro-transition-scope="astro-<id>-`).
  *
  * `build.json`, the build stamp, is not compared: it changes on each build.
  *
- *   node scripts/compare-dist.mjs <baseline dist> <candidate dist>
+ *   node scripts/compare-dist.mjs [--all] <baseline dist> <candidate dist>
  *
- * It prints the three lists, and the first changed lines of each changed text
- * file. It is a report: the exit code is 0.
+ * It prints the three lists, and the first 5 changed parts of each changed text
+ * file (with --all, each changed part in full). It is a report: the exit code
+ * is 0.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -22,11 +25,14 @@ import { join } from "node:path";
 /** A hashed asset of Astro: _astro/<name>.<hash>.<ext>. */
 const HASHED = /^(_astro\/.+)\.[A-Za-z0-9_-]{8}\.([A-Za-z0-9]+)$/;
 
+/** A chunk of Astro with the id of its path: _astro/<name>-<id>.<hash>.js. */
+const CHUNK = /^(_astro\/.+)-[A-Za-z0-9_-]{8}\.[A-Za-z0-9_-]{8}\.js$/;
+
 /** The text files: the hashed names and the scope ids in them are made the same. */
 const TEXT = /\.(?:css|html|js|json|md|mjs|svg|txt|webmanifest|xml)$|(?:^|\/)_(?:headers|redirects)$/;
 
-/** The path of a file without the hash of Astro. */
-const keyOf = (path) => path.replace(HASHED, "$1.$2");
+/** The path of a file without the hash of Astro, and without the path id of a chunk. */
+const keyOf = (path) => (CHUNK.test(path) ? path.replace(CHUNK, "$1.js") : path.replace(HASHED, "$1.$2"));
 
 /** The files of a folder: their paths, with / as the separator. */
 function filesOf(folder) {
@@ -91,8 +97,12 @@ export function compareDist(baseline, candidate) {
   };
 }
 
-/** The report of a compare, as lines. */
-export function report(baseline, candidate, result) {
+/**
+ * The report of a compare, as lines.
+ *
+ * @param {{ all?: boolean }} [options] - all: each changed part of a file in full, not the first 5 cut to 160 characters.
+ */
+export function report(baseline, candidate, result, { all = false } = {}) {
   const lines = [
     `only in ${baseline}: ${result.onlyInBaseline.length}`,
     ...result.onlyInBaseline.map((key) => `  ${key}`),
@@ -111,8 +121,9 @@ export function report(baseline, candidate, result) {
     if (TEXT.test(key) && existsSync(join(baseline, key)) && existsSync(join(candidate, key))) {
       const left = normalized(baseline, key, hashedBefore).split(/(?<=>)/);
       const right = normalized(candidate, key, hashedAfter).split(/(?<=>)/);
-      const differ = left.map((part, index) => [part, right[index] ?? ""]).filter(([one, two]) => one !== two).slice(0, 5);
-      differ.forEach(([one, two]) => lines.push(`    - ${one.slice(0, 160)}`, `    + ${two.slice(0, 160)}`));
+      const differ = left.map((part, index) => [part, right[index] ?? ""]).filter(([one, two]) => one !== two);
+      const shown = all ? differ : differ.slice(0, 5).map(([one, two]) => [one.slice(0, 160), two.slice(0, 160)]);
+      shown.forEach(([one, two]) => lines.push(`    - ${one}`, `    + ${two}`));
     }
   }
 
@@ -120,10 +131,11 @@ export function report(baseline, candidate, result) {
 }
 
 if (import.meta.main) {
-  const [baseline, candidate] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [baseline, candidate] = args.filter((arg) => arg !== "--all");
   if (!baseline || !candidate) {
-    console.error("Usage: node scripts/compare-dist.mjs <baseline dist> <candidate dist>");
+    console.error("Usage: node scripts/compare-dist.mjs [--all] <baseline dist> <candidate dist>");
     process.exit(2);
   }
-  report(baseline, candidate, compareDist(baseline, candidate)).forEach((line) => console.log(line));
+  report(baseline, candidate, compareDist(baseline, candidate), { all: args.includes("--all") }).forEach((line) => console.log(line));
 }

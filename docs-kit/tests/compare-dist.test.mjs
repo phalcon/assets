@@ -40,6 +40,23 @@ test("a hashed asset name is matched by its name", () => {
   assert.deepEqual(compareDist(baseline, candidate), NONE);
 });
 
+test("a chunk with the id of its path in its name is matched by its name, and so are the scripts that import it", () => {
+  // Astro names a chunk <name>-<id>.<hash>.js: the id changes when the file moves (for example into the kit).
+  const [baseline, candidate] = builds(
+    "compare-chunk",
+    { "_astro/url-param-CmvdLmAB.CpSvOf4J.js": "x", "_astro/page.AAAA1111.js": 'import"./url-param-CmvdLmAB.CpSvOf4J.js"' },
+    { "_astro/url-param-O-Ivxm52.CpSvOf4J.js": "x", "_astro/page.BBBB2222.js": 'import"./url-param-O-Ivxm52.CpSvOf4J.js"' },
+  );
+
+  assert.deepEqual(compareDist(baseline, candidate), NONE);
+});
+
+test("a changed chunk is listed by its name", () => {
+  const [baseline, candidate] = builds("compare-chunk-changed", { "_astro/url-param-CmvdLmAB.AAAA1111.js": "x" }, { "_astro/url-param-O-Ivxm52.BBBB2222.js": "y" });
+
+  assert.deepEqual(compareDist(baseline, candidate), { ...NONE, changed: ["_astro/url-param.js"] });
+});
+
 test("scope ids are hidden", () => {
   const [baseline, candidate] = builds(
     "compare-scope",
@@ -92,6 +109,32 @@ test("the report lines hide the scope ids, so that they show the change", () => 
   const lines = report(baseline, candidate, compareDist(baseline, candidate));
 
   assert.deepEqual(lines.filter((line) => line.startsWith("    ")), ["    - a</p>", "    + b</p>"]);
+});
+
+test("the report shows the first 5 changed parts of a file, and with all, each changed part in full", () => {
+  // A long page can have more changed parts than the first 5, and a part longer than 160 characters.
+  const long = "a".repeat(200);
+  const page = (letter) => `<p>${long}${letter}</p>` + [1, 2, 3, 4, 5, 6].map((number) => `<p>${letter}${number}</p>`).join("");
+  const [baseline, candidate] = builds("compare-report-all", { "index.html": page("a") }, { "index.html": page("b") });
+  const result = compareDist(baseline, candidate);
+  const removed = (lines) => lines.filter((line) => line.startsWith("    - "));
+
+  assert.equal(removed(report(baseline, candidate, result)).length, 5);
+  const all = removed(report(baseline, candidate, result, { all: true }));
+  assert.equal(all.length, 7);
+  assert.ok(all.includes(`    - ${long}a</p>`), all.join("\n"));
+});
+
+test("the script takes --all before or after the folders", () => {
+  const [baseline, candidate] = builds("compare-cli-all", { "index.html": "<p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>6</p>" }, { "index.html": "<p>a</p><p>b</p><p>c</p><p>d</p><p>e</p><p>f</p>" });
+  const script = fileURLToPath(new URL("../scripts/compare-dist.mjs", import.meta.url));
+
+  for (const args of [["--all", baseline, candidate], [baseline, candidate, "--all"]]) {
+    const result = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /- 6<\/p>/);
+  }
 });
 
 test("the build stamp is not a change: it differs on each build", () => {

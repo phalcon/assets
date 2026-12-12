@@ -44,7 +44,7 @@ test("a move builds the baseline and reads the values before it removes the old 
 });
 
 test("the move steps give each command in a form that runs", () => {
-  // A person with only the README runs these: the cards, their check, the site check and the delete.
+  // A person with only the README runs these: the cards, their check, the site check, the delete and the command of a site fact.
   const steps = section(read("../README.md"), "## Move a site to the kit");
 
   for (const command of [
@@ -52,8 +52,68 @@ test("the move steps give each command in a form that runs", () => {
     "node node_modules/@phalcon/docs-kit/bin/docs-kit.mjs cards",
     "pnpm exec docs-kit check-og",
     "docs-kit/run node scripts/check-sites.mjs",
+    "phalcon-docs pnpm exec docs-kit new-version",
   ]) {
     assert.ok(steps.includes(command), `the move steps have no ${command}`);
+  }
+});
+
+test("a move makes the cards of both builds before the compare", () => {
+  // The compare covers og.png and og/*.png only when both builds have their cards.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+  const second = steps.indexOf("\n2. ");
+  const cards = steps.indexOf("docs-kit.mjs cards");
+  const compare = steps.indexOf("compare-dist.mjs");
+
+  assert.ok(second >= 0 && steps.slice(0, second).includes("cards"), "the baseline has its cards");
+  assert.ok(cards >= 0 && cards < compare, "the cards of the move come before the compare");
+});
+
+test("a move tells how to compare each changed file in full", () => {
+  // The report shows the first 5 changed parts of a file: a site with many pages needs all of them.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+
+  assert.ok(steps.includes("compare-dist.mjs --all <baseline> dist"), "the move names compare-dist.mjs --all");
+});
+
+test("a move writes src/lib/site.mjs from the starter file", () => {
+  // The old site.mjs has doc comments on the files that the move deletes.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+
+  assert.ok(steps.includes("starter/new/src/lib/site.mjs"), "the move names the starter site.mjs");
+});
+
+test("a move sets the version values of the starter site.mjs, which have no TODO", () => {
+  // The starter has STABLE_VERSIONS = ["1.0"]: a site that keeps it sends / and /latest to a missing version.
+  const step = section(read("../README.md"), "## Move a site to the kit");
+  const values = step.slice(step.indexOf("\n2. "), step.indexOf("\n3. "));
+
+  for (const name of ["STABLE_VERSIONS", "PRERELEASES", "DEPRECATED", "GOOGLE_ANALYTICS_ID", "CHANGELOG"]) {
+    assert.ok(values.includes(name), `step 2 does not name ${name}`);
+  }
+});
+
+test("the starter AGENT.md does not say that the lint checks the anchors", () => {
+  // nimbus lint drops the #part of a link: a changed heading breaks its anchor links with a clean lint.
+  const agent = read("../starter/new/AGENT.md");
+
+  assert.ok(agent.includes("does not check anchors"), "the starter AGENT.md tells that the lint does not check anchors");
+  assert.ok(agent.includes("#<old-id>"), "the starter AGENT.md tells to search for the old anchor");
+});
+
+test("the starter AGENT.md sends framework links to docs.phalcon.io from the other sites only", () => {
+  // On docs.phalcon.io itself, a link stays in its version.
+  const agent = read("../starter/new/AGENT.md");
+
+  assert.ok(agent.includes("From the other sites,"), "the framework link rule names the other sites");
+});
+
+test("the starter AGENT.md has the rules for writing pages", () => {
+  // The old AGENT.md of crest and migrations had them; a site on the kit starts from the starter file.
+  const agent = read("../starter/new/AGENT.md");
+
+  for (const rule of ["&lt;", "github-slugger", "no sidebar", "/<version>/<page>", "https://docs.phalcon.io/latest/"]) {
+    assert.ok(agent.includes(rule), `the starter AGENT.md has no ${rule}`);
   }
 });
 

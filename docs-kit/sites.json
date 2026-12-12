@@ -8,5 +8,10 @@
     "name": "crest",
     "repository": "phalcon/crest",
     "folder": "docs"
+  },
+  {
+    "name": "migrations",
+    "repository": "phalcon/migrations",
+    "folder": "docs"
   }
 ]
