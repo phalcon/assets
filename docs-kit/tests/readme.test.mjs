@@ -105,7 +105,7 @@ test("the starter AGENT.md has the rules for writing pages", () => {
   // The old AGENT.md of crest and migrations had them; a site on the kit starts from the starter file.
   const agent = read("../starter/new/AGENT.md");
 
-  for (const rule of ["&lt;", "github-slugger", "no sidebar", "https://docs.phalcon.io/latest/"]) {
+  for (const rule of ["&lt;", "github-slugger", "no sidebar", "/<version>/<page>", "https://docs.phalcon.io/latest/"]) {
     assert.ok(agent.includes(rule), `the starter AGENT.md has no ${rule}`);
   }
 });
