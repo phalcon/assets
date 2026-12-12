@@ -11,7 +11,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ### Changed
 
-- The README section "Move a site to the kit" has the gaps that the move of migrations found: `site.mjs` from the starter file; the cards of both builds before the compare; the chunk names with a path id that the compare does not hide; the stylesheet rule of an old comment; the commands of the site facts in the `phalcon-docs` image. [#254](https://github.com/phalcon/assets/issues/254)
+- The README steps to move a site to the kit, from the move of migrations: `site.mjs` from the starter file and its version values; the cards of both builds before the compare; the chunk names with a path id that the compare does not hide; the stylesheet rule of an old comment; the commands of the site facts in the `phalcon-docs` image. [#254](https://github.com/phalcon/assets/issues/254)
 
 ## [2.4.0](https://github.com/phalcon/assets/releases/tag/kit-v2.4.0) (2026-12-11)
 
