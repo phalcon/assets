@@ -2,6 +2,12 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- The starter `AGENT.md` has the rules for the frontmatter and the H1 of a page, and the MDX components of the kit. [#254](https://github.com/phalcon/assets/issues/254)
+
 ## [2.4.1](https://github.com/phalcon/assets/releases/tag/kit-v2.4.1) (2026-12-12)
 
 ### Added
