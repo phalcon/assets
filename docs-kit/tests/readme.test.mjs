@@ -69,6 +69,13 @@ test("a move makes the cards of both builds before the compare", () => {
   assert.ok(cards >= 0 && cards < compare, "the cards of the move come before the compare");
 });
 
+test("a move tells how to compare each changed file in full", () => {
+  // The report shows the first 5 changed parts of a file: a site with many pages needs all of them.
+  const steps = section(read("../README.md"), "## Move a site to the kit");
+
+  assert.ok(steps.includes("compare-dist.mjs --all <baseline> dist"), "the move names compare-dist.mjs --all");
+});
+
 test("a move writes src/lib/site.mjs from the starter file", () => {
   // The old site.mjs has doc comments on the files that the move deletes.
   const steps = section(read("../README.md"), "## Move a site to the kit");

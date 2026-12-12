@@ -8,10 +8,15 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 - The docs CI of the kit builds and checks migrations (`sites.json`), as cli-options-parser and crest. [#254](https://github.com/phalcon/assets/issues/254)
 - The starter `AGENT.md` has the rules for writing pages: a bare `<` in MDX, the sidebar of a new page, the heading ids and the links. [#254](https://github.com/phalcon/assets/issues/254)
+- `compare-dist.mjs --all` shows each changed part of a file in full, not the first 5 cut to 160 characters. [#254](https://github.com/phalcon/assets/issues/254)
 
 ### Changed
 
-- The README steps to move a site to the kit, from the move of migrations: `site.mjs` from the starter file and its version values; the cards of both builds before the compare; the chunk names with a path id that the compare does not hide; the stylesheet rule of an old comment; the commands of the site facts in the `phalcon-docs` image. [#254](https://github.com/phalcon/assets/issues/254)
+- The README steps to move a site to the kit, from the move of migrations: `site.mjs` from the starter file and its version values; the cards of both builds before the compare; the compare of each changed file in full (`--all`); the stylesheet rule of an old comment; the commands of the site facts in the `phalcon-docs` image. [#254](https://github.com/phalcon/assets/issues/254)
+
+### Fixed
+
+- `compare-dist.mjs` hides the id that Astro makes from the path of a chunk (`_astro/<name>-<id>.<hash>.js`, for example `url-param-<id>`): the chunk and the scripts that import it are no longer listed as changed when only their path moves. [#254](https://github.com/phalcon/assets/issues/254)
 
 ## [2.4.0](https://github.com/phalcon/assets/releases/tag/kit-v2.4.0) (2026-12-11)
 

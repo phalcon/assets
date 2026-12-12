@@ -199,18 +199,17 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
 
    Then `pnpm exec docs-kit check-og`, and compare the build with the baseline:
    `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs <baseline> dist`. Expected: the
-   same files; the ids that Astro makes from a file path differ: the compare hides them in the
-   pages and in `_astro/<name>.<hash>.<ext>`, but not in the name of a chunk
-   `_astro/<name>-<id>.<hash>.js` (for example `url-param-<id>`): that chunk is listed in both
-   builds, and each script that imports it is changed. Check that the two chunks have the same
-   `<hash>`. When the Astro or nimbus version of the kit is newer than the one of the site, the
-   changes of those versions differ too (for example the generator line and new attributes): check
-   that each changed line is one of them. A rule that a comment of the old stylesheet made can go
-   (for example `.bg-black\/40` in `Header.css`). The report shows the first 5 changed parts of
-   each file: where it stops, compare that file in full. `check-sites.mjs` cannot check the site
-   before the move is merged (it clones the default branch): run the other checks in the site
-   (`pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`,
-   `pnpm exec docs-kit check-icons`).
+   same files; the ids that Astro makes from a file path differ (hidden by the compare: in the
+   pages, in `_astro/<name>.<hash>.<ext>` and in a chunk `_astro/<name>-<id>.<hash>.js`). When the
+   Astro or nimbus version of the kit is newer than the one of the site, the changes of those
+   versions differ too (for example the generator line and new attributes): check that each
+   changed line is one of them. A rule that a comment of the old stylesheet made can go (for
+   example `.bg-black\/40` in `Header.css`). The report shows the first 5 changed parts of each
+   file, cut to 160 characters: to see each changed part in full, run
+   `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs --all <baseline> dist`.
+   `check-sites.mjs` cannot check the site before the move is merged (it clones the default
+   branch): run the other checks in the site (`pnpm typecheck`, `pnpm lint:docs`,
+   `pnpm exec docs-kit nimbus check`, `pnpm exec docs-kit check-icons`).
 8. After the merge: `curl https://<site>/build.json` shows the build that is live. Add the site to
    `docs-kit/sites.json` of phalcon/assets and run
    `docs-kit/run node scripts/check-sites.mjs <site>` from the root of phalcon/assets. In each
