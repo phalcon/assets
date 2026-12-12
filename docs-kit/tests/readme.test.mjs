@@ -61,10 +61,12 @@ test("the move steps give each command in a form that runs", () => {
 test("a move makes the cards of both builds before the compare", () => {
   // The compare covers og.png and og/*.png only when both builds have their cards.
   const steps = section(read("../README.md"), "## Move a site to the kit");
+  const second = steps.indexOf("\n2. ");
+  const cards = steps.indexOf("docs-kit.mjs cards");
   const compare = steps.indexOf("compare-dist.mjs");
 
-  assert.ok(steps.slice(0, steps.indexOf("\n2. ")).includes("cards"), "the baseline has its cards");
-  assert.ok(compare >= 0 && steps.indexOf("docs-kit.mjs cards") < compare, "the cards of the move come before the compare");
+  assert.ok(second >= 0 && steps.slice(0, second).includes("cards"), "the baseline has its cards");
+  assert.ok(cards >= 0 && cards < compare, "the cards of the move come before the compare");
 });
 
 test("a move writes src/lib/site.mjs from the starter file", () => {
