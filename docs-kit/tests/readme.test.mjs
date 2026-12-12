@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { COMPONENT_NAMES } from "../src/component-names.mjs";
+
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /**
@@ -108,11 +110,20 @@ test("the starter AGENT.md sends framework links to docs.phalcon.io from the oth
   assert.ok(agent.includes("From the other sites,"), "the framework link rule names the other sites");
 });
 
+test("the starter AGENT.md names each MDX component of the kit", () => {
+  // A page can use only the components that docs-kit register writes into src/components.ts.
+  const agent = read("../starter/new/AGENT.md");
+
+  for (const name of COMPONENT_NAMES) {
+    assert.ok(agent.includes(`\`${name}\``), `the starter AGENT.md has no ${name}`);
+  }
+});
+
 test("the starter AGENT.md has the rules for writing pages", () => {
   // The old AGENT.md of crest and migrations had them; a site on the kit starts from the starter file.
   const agent = read("../starter/new/AGENT.md");
 
-  for (const rule of ["&lt;", "github-slugger", "no sidebar", "/<version>/<page>", "https://docs.phalcon.io/latest/"]) {
+  for (const rule of ["`title`", "`description`", "no H1", "&lt;", "github-slugger", "no sidebar", "/<version>/<page>", "https://docs.phalcon.io/latest/"]) {
     assert.ok(agent.includes(rule), `the starter AGENT.md has no ${rule}`);
   }
 });

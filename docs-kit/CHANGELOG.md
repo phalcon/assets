@@ -7,7 +7,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Added
 
 - The docs CI of the kit builds and checks migrations (`sites.json`), as cli-options-parser and crest. [#254](https://github.com/phalcon/assets/issues/254)
-- The starter `AGENT.md` has the rules for writing pages: a bare `<` in MDX, the sidebar of a new page, the heading ids and the links. [#254](https://github.com/phalcon/assets/issues/254)
+- The starter `AGENT.md` has the rules for writing pages: the frontmatter and the H1, the components of the kit, a bare `<` in MDX, the sidebar of a new page, the heading ids and the links. [#254](https://github.com/phalcon/assets/issues/254)
 - `compare-dist.mjs --all` shows each changed part of a file in full, not the first 5 cut to 160 characters. [#254](https://github.com/phalcon/assets/issues/254)
 
 ### Changed
