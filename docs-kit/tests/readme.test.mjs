@@ -44,7 +44,7 @@ test("a move builds the baseline and reads the values before it removes the old 
 });
 
 test("the move steps give each command in a form that runs", () => {
-  // A person with only the README runs these: the cards, their check, the site check and the delete.
+  // A person with only the README runs these: the cards, their check, the site check, the delete and the command of a site fact.
   const steps = section(read("../README.md"), "## Move a site to the kit");
 
   for (const command of [
