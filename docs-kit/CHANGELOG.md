@@ -10,7 +10,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ### Changed
 
-- The shared docs workflow checks out the full history (`fetch-depth: 0`): the pages get their git dates ("Last updated", the sitemap `lastmod`). [#252](https://github.com/phalcon/assets/issues/252)
+- The shared docs workflow checks out the full history (`fetch-depth: 0`): the pages get their git dates (`Updated <date>`, the sitemap `lastmod`). [#252](https://github.com/phalcon/assets/issues/252)
 
 ### Fixed
 

@@ -220,5 +220,5 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
   `{"site":"51b427c","kit":"2.3.0","built":"2026-12-11T20:27:30Z"}`. It is the only file that
   changes on each build, and `compare-dist.mjs` does not compare it.
 - The docs workflow checks out the full history (`fetch-depth: 0`): each page shows the date of
-  the last commit that changed it ("Last updated"), and the sitemap has `lastmod`. A shallow clone
+  the last commit that changed it (`Updated <date>`), and the sitemap has `lastmod`. A shallow clone
   gives no dates.
