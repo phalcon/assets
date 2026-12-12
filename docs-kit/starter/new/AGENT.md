@@ -20,7 +20,8 @@
   - Add a new page to its sidebar too: a page that no sidebar lists is built,
     but has no link.
   - The heading ids come from `github-slugger`: a new heading text changes its
-    anchor and breaks the links to it. `pnpm lint:docs` finds these links.
-  - A link stays in its version (`/<version>/<page>`). A link to the
-    documentation of the Phalcon framework goes to
+    anchor and breaks the links to it. `pnpm lint:docs` does not check anchors:
+    before you change a heading, search the pages for `#<old-id>`.
+  - A link stays in its version (`/<version>/<page>`). From the other sites, a
+    link to the documentation of the Phalcon framework goes to
     `https://docs.phalcon.io/latest/<page>`.

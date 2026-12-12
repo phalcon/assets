@@ -143,8 +143,9 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
    Make its cards first, with the card command of the site: then the compare of step 7 covers
    `og.png` and `og/*.png` too. Note the default `PORT` of `docs/serve` (step 5).
 2. `src/lib/site.mjs`: the file of `starter/new/src/lib/site.mjs` with the values of the site (the
-   table above) in place of `TODO`. Do it before step 3, which deletes
-   the files that have the other values: the short name (`site.webmanifest.ts`, `check-icons.mjs`),
+   table above): each `TODO`, and `STABLE_VERSIONS`, `PRERELEASES`, `DEPRECATED`,
+   `GOOGLE_ANALYTICS_ID` and `CHANGELOG`, which have a value of the starter and no `TODO`. Do it
+   before step 3, which deletes the files that have the other values: the short name (`site.webmanifest.ts`, `check-icons.mjs`),
    the address and the repository (`astro.config.ts`, `check-og.mjs`, `og-cards.mjs`), the image
    text and the analytics id (`googleAnalytics(…)` in `astro.config.ts`), the card texts
    (`og-cards.mjs`). If `src/lib/site.test.mjs` also tests values, keep only those tests:
