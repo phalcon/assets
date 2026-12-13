@@ -7,6 +7,9 @@
 /** The name of the docs (the nimbus `title`). */
 export const SITE_TITLE = "Phalcon TODO";
 
+/** The package of the mark after the name in the nav (`talon`: talon-mark.svg of assets.phalcon.io), or empty for none. */
+export const SITE_MARK = "";
+
 /** The description of the docs (the nimbus `description`). A page can have its own. */
 export const SITE_DESCRIPTION = "TODO: one sentence on the package.";
 
