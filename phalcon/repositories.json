@@ -72,14 +72,14 @@
             "url": "https://github.com/phalcon/crest",
             "stars": 1,
             "stable": {
-                "tag": "v1.0.0",
-                "version": "1.0.0",
-                "date": "2026-12-04"
+                "tag": "v1.0.1",
+                "version": "1.0.1",
+                "date": "2026-12-13"
             },
             "latest": {
-                "tag": "v1.0.0",
-                "version": "1.0.0",
-                "date": "2026-12-04"
+                "tag": "v1.0.1",
+                "version": "1.0.1",
+                "date": "2026-12-13"
             }
         },
         {
