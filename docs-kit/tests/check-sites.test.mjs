@@ -43,6 +43,19 @@ test("the gate writes the shared files of this kit and removes the pinned instal
   assert.ok(labels.indexOf("remove the pinned install") < labels.indexOf("install with this kit"), labels.join(", "));
 });
 
+test("the gate gets the live copies from this work tree after the install and before the build", async () => {
+  // The docs workflow runs docs-kit tokens before the test and the build: a new live copy of a kit version (as
+  // public/falcon.svg of 2.5.1) is not in the site before that version.
+  const { sitePlan } = await import("../scripts/check-sites.mjs");
+  const gate = sitePlan({ name: "crest", repository: "phalcon/crest", folder: "docs" }, "/repo/docs-kit").gate;
+  const labels = gate.map(([label]) => label);
+  const tokens = gate.find(([label]) => label === "the live copies of this work tree");
+
+  assert.deepEqual(tokens?.slice(1), ["pnpm", ["exec", "docs-kit", "tokens", "--from", "/repo/public/phalcon"]]);
+  assert.ok(labels.indexOf("install with this kit") < labels.indexOf("the live copies of this work tree"), labels.join(", "));
+  assert.ok(labels.indexOf("the live copies of this work tree") < labels.indexOf("build"), labels.join(", "));
+});
+
 test("the build on the pinned kit is kept outside the site, where Tailwind does not scan it", async () => {
   const { sitePlan } = await import("../scripts/check-sites.mjs");
   const plan = sitePlan({ name: "crest", repository: "phalcon/crest", folder: "docs" });

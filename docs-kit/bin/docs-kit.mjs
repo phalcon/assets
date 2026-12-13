@@ -167,8 +167,10 @@ const COMMANDS = {
       const checks = await siteChecks(siteRoot);
       const problems = checks.flatMap((check) => check.problems.map((problem) => `${check.name}: ${problem}`));
 
+      // In GitHub Actions a note is a warning, so that the run shows it.
+      const notePrefix = process.env.GITHUB_ACTIONS === "true" ? "::warning title=docs-kit test::" : "";
       for (const check of checks) {
-        check.notes.forEach((note) => console.log(`${check.name}: ${note}`));
+        check.notes.forEach((note) => console.log(`${notePrefix}${check.name}: ${note}`));
       }
       problems.forEach((problem) => console.log(problem));
       console.log(`checks ${checks.length}, problems ${problems.length}`);

@@ -74,9 +74,11 @@ jobs:
 
       - name: Get the design tokens
         # The tokens, the code theme, common.css, footer.json,
-        # repositories.json and the icons of public/ are copies of the files in
-        # phalcon/assets. A failed download or a file with a problem keeps the
-        # committed copy, with a warning. Nothing is committed.
+        # repositories.json, the icons of public/ and the images of the nav
+        # and the footer (public/falcon.svg, public/<SITE_MARK>-mark.svg) are
+        # copies of the files in phalcon/assets; the pages show the copies. A
+        # failed download or a file with a problem keeps the committed copy,
+        # with a warning. Nothing is committed.
         run: pnpm exec docs-kit tokens
 
       - name: Test

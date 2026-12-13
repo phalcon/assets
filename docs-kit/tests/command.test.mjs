@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { workFolder } from "./support.mjs";
+import { fixtureCopy, fixtureRepositoryCopy, workFolder } from "./support.mjs";
 
 const COMMAND = fileURLToPath(new URL("../bin/docs-kit.mjs", import.meta.url));
+/** The phalcon folder of phalcon/assets: the files that assets.phalcon.io serves. */
+const PHALCON = fileURLToPath(new URL("../../public/phalcon/", import.meta.url));
 const REGISTER_FIXTURE = fileURLToPath(new URL("../scripts/fixtures/register/", import.meta.url));
 
 /** Runs the command in `cwd`. */
@@ -22,6 +24,28 @@ test("the command stops with a message outside a site", () => {
   assert.equal(result.status, 2);
   assert.equal(result.stderr, `docs-kit: no site in ${folder} (src/lib/site.mjs not found)\n`);
   assert.doesNotMatch(result.stderr, /^\s+at /m, "no stack trace");
+});
+
+test("a site.mjs that does not load stops the command with a message", () => {
+  const site = fixtureCopy("site-load-error");
+  writeFileSync(join(site, "src/lib/site.mjs"), "export const SITE_TITLE = ;\n");
+
+  const result = run(["tokens", "--from", PHALCON], site);
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /^docs-kit: src\/lib\/site\.mjs of .+ does not load: /);
+  assert.doesNotMatch(result.stderr, /^\s+at /m, "no stack trace");
+});
+
+test("in GitHub Actions, docs-kit test prints a note of a check as a warning", () => {
+  // The image copies of the fixture copy are not committed (the work folder is ignored by git): a note.
+  const site = fixtureRepositoryCopy("test-notes");
+  assert.equal(run(["register"], site).status, 0);
+
+  const result = spawnSync(process.execPath, [COMMAND, "test"], { cwd: site, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "true" } });
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /^::warning title=docs-kit test::images: public\/falcon\.svg is not committed: /m);
 });
 
 test("an unknown command prints the usage and exits 2", () => {

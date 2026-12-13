@@ -11,7 +11,8 @@
  * report); then the packed file of this kit (pnpm pack, the file that a release
  * has, as a `file:` dependency) and the gate:
  * its shared files (`docs-kit sync` of this kit), a new
- * install, build, `docs-kit test`, the nimbus lint, `nimbus check` and the
+ * install, the live copies of this work tree (`docs-kit tokens --from`, as the
+ * docs workflow gets them before its build), build, `docs-kit test`, the nimbus lint, `nimbus check` and the
  * icon check. The social cards need the Puppeteer image: the sites job of the
  * kit CI renders and checks them after this script, in the folder of the site.
  * Last, the report: the compare of the two builds (scripts/compare-dist.mjs).
@@ -52,6 +53,8 @@ export function sitePlan(site, kitRoot = KIT_ROOT, work = WORK) {
       ["sync with this kit", process.execPath, [join(kitRoot, "bin/docs-kit.mjs"), "sync"]],
       ["remove the pinned install", "rm", ["-rf", "node_modules"]],
       ["install with this kit", "pnpm", ["install", "--no-frozen-lockfile"]],
+      // The docs workflow runs docs-kit tokens before the test and the build: a new live copy is in the site only then.
+      ["the live copies of this work tree", "pnpm", ["exec", "docs-kit", "tokens", "--from", join(kitRoot, "../public/phalcon")]],
       ["build", "pnpm", ["build"]],
       ["docs-kit test", "pnpm", ["test"]],
       ["nimbus lint", "pnpm", ["lint:docs"]],

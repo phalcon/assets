@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
@@ -22,6 +22,8 @@ const COPIES = [
   "public/apple-touch-icon.png",
   "public/android-chrome-192x192.png",
   "public/android-chrome-512x512.png",
+  "public/falcon.svg",
+  "public/talon-mark.svg",
 ];
 
 test("a failed download keeps the committed copies", async () => {
@@ -46,4 +48,38 @@ test("a new site with no src/styles/ and no public/ gets the copies", async () =
 
   assert.deepEqual(results.map((entry) => entry.result), COPIES.map(() => "changed"));
   assert.deepEqual(COPIES.filter((file) => !existsSync(join(site, file))), []);
+});
+
+test("the falcon and the mark are the bytes of phalcon/images/svg/", async () => {
+  const site = fixtureCopy("tokens-images");
+  rmSync(join(site, "public"), { recursive: true });
+
+  await updateTokens(site, { args: ["--from", PHALCON], log: () => {} });
+
+  for (const file of ["falcon.svg", "talon-mark.svg"]) {
+    assert.deepEqual(readFileSync(join(site, "public", file)), readFileSync(join(PHALCON, "images/svg", file)), file);
+  }
+});
+
+test("a mark value that is not a package name gets no copy", async () => {
+  const site = fixtureCopy("tokens-bad-mark");
+  const values = join(site, "src/lib/site.mjs");
+  writeFileSync(values, readFileSync(values, "utf8").replace('SITE_MARK = "talon"', 'SITE_MARK = "../x"'));
+
+  const results = await updateTokens(site, { args: ["--from", PHALCON], log: () => {} });
+
+  assert.deepEqual(results.filter((entry) => entry.copy.endsWith("-mark.svg")), []);
+  assert.equal(existsSync(join(site, "x-mark.svg")), false);
+});
+
+test("a site with no mark gets no mark copy", async () => {
+  const site = fixtureCopy("tokens-no-mark");
+  rmSync(join(site, "public"), { recursive: true });
+  const values = join(site, "src/lib/site.mjs");
+  writeFileSync(values, readFileSync(values, "utf8").replace('SITE_MARK = "talon"', 'SITE_MARK = ""'));
+
+  const results = await updateTokens(site, { args: ["--from", PHALCON], log: () => {} });
+
+  assert.deepEqual(results.map((entry) => entry.copy.slice(site.length + 1)), COPIES.filter((file) => !file.endsWith("-mark.svg")));
+  assert.deepEqual(readdirSync(join(site, "public")).filter((file) => file.endsWith("-mark.svg")), []);
 });
