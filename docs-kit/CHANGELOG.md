@@ -2,11 +2,11 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [Unreleased]
+## [2.5.0](https://github.com/phalcon/assets/releases/tag/kit-v2.5.0) (2026-12-13)
 
 ### Added
 
-- The nav shows the mark of the package after the name of the site: the optional value `SITE_MARK` of `src/lib/site.mjs` (`talon` shows `talon-mark.svg` of assets.phalcon.io). A site without the value does not change. The starter `site.mjs` has `SITE_MARK = ""`. [#257](https://github.com/phalcon/assets/issues/257)
+- The nav shows the mark of the package after the name of the site: the optional value `SITE_MARK` of `src/lib/site.mjs` (`talon` shows `talon-mark.svg` of assets.phalcon.io). Below 40rem the mark goes, as the Discord icon. A site without the value does not change. The starter `site.mjs` has `SITE_MARK = ""`. [#257](https://github.com/phalcon/assets/issues/257)
 
 ## [2.4.2](https://github.com/phalcon/assets/releases/tag/kit-v2.4.2) (2026-12-12)
 
