@@ -1181,6 +1181,7 @@ phalcon/images/phalcon-logo.png
 phalcon/images/svg/arrow.svg
 phalcon/images/svg/caution-sign.svg
 phalcon/images/svg/check.svg
+phalcon/images/svg/crest-mark.svg
 phalcon/images/svg/discord.svg
 phalcon/images/svg/falcon.svg
 phalcon/images/svg/logo--tablet.svg
@@ -1188,6 +1189,8 @@ phalcon/images/svg/phalcon-logo-300x300.svg
 phalcon/images/svg/phalcon-logo-35x39.svg
 phalcon/images/svg/phalcon-logo-transparent-black.svg
 phalcon/images/svg/phalcon-logo-white-105x40.svg
+phalcon/images/svg/quill-mark.svg
+phalcon/images/svg/talon-mark.svg
 phalcon/js/theme.js
 phalcon/js/theme.min.js
 phalcon/mockup/phalcon-alternative-green.png

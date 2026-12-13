@@ -7,6 +7,9 @@
 /** The name of the docs (the nimbus `title`). */
 export const SITE_TITLE = "Phalcon Kit Fixture";
 
+/** The package of the mark after the name in the nav: the fixture builds the nav with a mark. */
+export const SITE_MARK = "talon";
+
 /** The description of the docs (the nimbus `description`). A page can have its own. */
 export const SITE_DESCRIPTION = "The fixture site of the Phalcon docs kit: each change of the kit builds and checks it.";
 

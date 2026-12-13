@@ -5,14 +5,15 @@
  * phalcon/assets). The links come from src/lib/site-nav.mjs. The order is the
  * order of the blog: "Get Phalcon", the search (a pill, as on the blog),
  * GitHub with the stars, Discord, then the theme toggle. The docs add the
- * version switcher next to the name. The nav is dark in both tones:
+ * version switcher next to the name, and the mark of the package (SITE_MARK
+ * of the site) between the name and the switcher. The nav is dark in both tones:
  * data-mode="dark" gives the docs controls the dark colors
  * (src/styles/globals.css). With these controls, the links fit from 84rem
  * (not from 64rem, as on the other sites). The docs have no burger: below
  * 84rem the search button of the docs and the drawer button show, and the
  * drawer has the links of the nav (src/components/SiteLinks.astro). Below
- * 40rem the Discord icon goes (Discord is in the drawer): on a phone the
- * search is more important.
+ * 40rem the Discord icon goes (Discord is in the drawer), and so does the mark:
+ * on a phone the search is more important.
  */
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./ui/theme-toggle";
@@ -20,7 +21,7 @@ import { SearchTrigger } from "./ui/search";
 import { VersionSwitcher } from "./ui/version-switcher";
 import { config } from "virtual:nimbus/config";
 import * as values from "@site/lib/site.mjs";
-import { download, github, links, menus } from "../lib/site-nav.mjs";
+import { download, github, links, menus, siteMark } from "../lib/site-nav.mjs";
 import { cphalconStars, formatStars } from "@site/lib/stars.mjs";
 import repositories from "@site/repositories.json?raw";
 
@@ -41,6 +42,9 @@ const { collection, entryId, showSidebar = true } = Astro.props;
 
 /* A copy with no star count stops the build. The tests check the committed copy. */
 const stars = formatStars(cphalconStars(repositories));
+
+/* The mark of the package after the name (SITE_MARK of the site), or none. */
+const mark = siteMark(values);
 ---
 
 <nav class="ph-nav" data-mode="dark">
@@ -49,6 +53,7 @@ const stars = formatStars(cphalconStars(repositories));
       <a href="/" class="ph-nav__brand">
         <img src="https://assets.phalcon.io/phalcon/images/svg/falcon.svg" alt="" class="ph-nav__logo" />
         <span class="ph-nav__name">{values.SITE_TITLE}</span>
+        {mark && <img src={mark} alt="" width="35" height="20" class="max-sm:hidden" />}
       </a>
       <VersionSwitcher collection={collection} entryId={entryId} />
     </div>

@@ -2,7 +2,8 @@
  * The links of the shared nav of the Phalcon sites: the links of phalcon.io,
  * with absolute addresses. The nav (src/components/Header.astro) shows them
  * from 84rem. Below 84rem the drawer of the docs navigation shows them
- * (src/components/SiteLinks.astro): the docs have no burger.
+ * (src/components/SiteLinks.astro): the docs have no burger. The nav also
+ * shows the mark of the package of the site (siteMark).
  */
 
 /** @type {{ label: string, href: string }[]} */
@@ -43,3 +44,19 @@ export const download = "https://phalcon.io/download";
 
 /** The GitHub link, with the star count of cphalcon. */
 export const github = "https://github.com/phalcon/cphalcon";
+
+/** The marks of the packages on assets.phalcon.io (public/phalcon/images/svg/ of phalcon/assets). */
+const MARKS = "https://assets.phalcon.io/phalcon/images/svg";
+
+/**
+ * The mark of the package after the name in the nav: the `SITE_MARK` value of
+ * the site (`talon` for talon-mark.svg), or null when the site has none. The
+ * nav passes all the values of the site, so a site without the value needs no
+ * change.
+ *
+ * @param {{ SITE_MARK?: string }} values the values of the site
+ * @returns {string | null}
+ */
+export function siteMark(values) {
+  return values.SITE_MARK ? `${MARKS}/${values.SITE_MARK}-mark.svg` : null;
+}

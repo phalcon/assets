@@ -64,6 +64,7 @@ only with its heading. `<repository>` and `<branch>` are the `CHANGELOG` values 
 | Value | What it is |
 |---|---|
 | `SITE_TITLE` | The name of the docs: the nav, the banners, the manifest. |
+| `SITE_MARK` | Optional. The package of the mark after the name in the nav: `talon` shows `https://assets.phalcon.io/phalcon/images/svg/talon-mark.svg`. The mark must be on assets.phalcon.io (`public/phalcon/images/svg/` of phalcon/assets). Empty or missing: no mark. |
 | `SITE_DESCRIPTION` | One sentence on the package. |
 | `SITE_SHORT_NAME` | The name of the web app manifest, for a home screen. |
 | `SITE_URL` | The address of the site. |

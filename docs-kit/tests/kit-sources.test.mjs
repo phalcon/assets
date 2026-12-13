@@ -225,6 +225,16 @@ test("the nav has the name of the site in the name style of common.css", () => {
   assert.match(block(globals, ".ph-nav__name"), /white-space: nowrap;/);
 });
 
+test("the nav shows the mark of the package after the name of the site", () => {
+  // The marks of assets.phalcon.io have one frame (42 x 24): 35 x 20 px next to the name. The name is next to it, so
+  // the image has no text. A site with no SITE_MARK has no image. Below 40rem the mark goes, as the Discord icon: at
+  // 375 px "Phalcon Talon" with the mark runs 20 px under the search button.
+  const nav = read("src/components/Header.astro");
+
+  assert.match(nav, /\nconst mark = siteMark\(values\);\n/);
+  assert.match(nav, /<span class="ph-nav__name">\{values\.SITE_TITLE\}<\/span>\s*\{mark && <img src=\{mark\} alt="" width="35" height="20" class="max-sm:hidden" \/>\}\s*<\/a>/);
+});
+
 test("the version picker of the nav has the size and the weight of the links of the nav", () => {
   // The links of common.css are 0.875rem (text-sm), with the normal weight.
   const picker = read("src/components/ui/version-switcher/VersionSwitcher.astro");
