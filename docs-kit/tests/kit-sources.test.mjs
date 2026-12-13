@@ -243,10 +243,13 @@ test("the nav and the footer show the copy of the falcon in the site", () => {
 
 test("no source of the kit loads a file from assets.phalcon.io in the browser", () => {
   // The rule of the sites: copy the assets into the site and serve the copies. The scripts of the kit download the
-  // copies (docs-kit tools, docs-kit tokens); the sources of the pages only name the copies.
-  const sources = readdirSync(join(KIT, "src"), { recursive: true })
-    .filter((file) => /\.(?:astro|css|mjs|mts|ts|tsx)$/.test(file) && !/\.test\.mjs$/.test(file))
-    .filter((file) => read(join("src", file)).includes("https://assets.phalcon.io"));
+  // copies (docs-kit tools, docs-kit tokens); the sources of the pages, the starter, the resources and the config
+  // only name the copies. "//assets.phalcon.io" finds each form of the address: https:, http: and no scheme.
+  const sources = ["src", "starter", "resources"]
+    .flatMap((folder) => readdirSync(join(KIT, folder), { recursive: true }).map((file) => join(folder, file)))
+    .concat(["config.mjs"])
+    .filter((file) => /\.(?:astro|css|html|js|mjs|mts|ts|tsx)$/.test(file) && !/\.test\.mjs$/.test(file))
+    .filter((file) => read(file).includes("//assets.phalcon.io"));
 
   assert.deepEqual(sources, []);
 });

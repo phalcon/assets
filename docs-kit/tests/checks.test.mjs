@@ -158,6 +158,37 @@ test("a site with no mark needs no copy of a mark", async () => {
   assert.deepEqual(await problemsOf(site, "images"), []);
 });
 
+test("a mark value that is not a package name is an images problem", async () => {
+  const site = registeredSite("checks-images-bad-mark");
+  const values = join(site, "src/lib/site.mjs");
+  writeFileSync(values, readFileSync(values, "utf8").replace('SITE_MARK = "talon"', 'SITE_MARK = "../x"'));
+
+  assert.deepEqual(await problemsOf(site, "images"), [
+    'src/lib/site.mjs: SITE_MARK "../x" is not a package name (lowercase letters, digits and hyphens)',
+  ]);
+});
+
+test("an image copy that git does not track is an images note", async () => {
+  // The work folder is in .tmp/ of phalcon/assets, which git ignores. With no committed copy, each deploy needs
+  // assets.phalcon.io (docs-kit tokens), and a failed download stops it.
+  const site = registeredSite("checks-images-untracked");
+  const images = (await siteChecks(site, KIT)).find((check) => check.name === "images");
+
+  assert.deepEqual(images.problems, []);
+  assert.deepEqual(images.notes, [
+    "public/falcon.svg is not committed: commit the copy of docs-kit tokens, or each deploy needs assets.phalcon.io",
+    "public/talon-mark.svg is not committed: commit the copy of docs-kit tokens, or each deploy needs assets.phalcon.io",
+  ]);
+});
+
+test("image copies that git tracks have no note", async () => {
+  const site = registeredSite("checks-images-tracked");
+  assert.equal(spawnSync("git", ["init", "-q"], { cwd: site }).status, 0);
+  assert.equal(spawnSync("git", ["add", "public/falcon.svg", "public/talon-mark.svg"], { cwd: site }).status, 0);
+
+  assert.deepEqual((await siteChecks(site, KIT)).find((check) => check.name === "images").notes, []);
+});
+
 test("a repository .gitignore without the generated files is a problem", async () => {
   const site = registeredSite("checks-gitignore");
   writeFileSync(join(site, "../.gitignore"), "docs/node_modules/\n");

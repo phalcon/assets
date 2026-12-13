@@ -46,7 +46,7 @@ docs/
 - **Live copies:** files of assets.phalcon.io. The docs workflow downloads them before each build
   (`docs-kit tools`, `docs-kit tokens`, the fan art and the sponsors); a failed download keeps the
   committed copy. Nothing is committed. The pages show the copies: the browser loads no file from
-  assets.phalcon.io.
+  assets.phalcon.io. A build or a dev run stops when a copy of the nav or the footer is missing.
 - **Generated:** `docs-kit register` and `docs-kit changelog` write them before each build, dev
   run, type check and test.
 
@@ -65,7 +65,7 @@ only with its heading. `<repository>` and `<branch>` are the `CHANGELOG` values 
 | Value | What it is |
 |---|---|
 | `SITE_TITLE` | The name of the docs: the nav, the banners, the manifest. |
-| `SITE_MARK` | Optional. The package of the mark after the name in the nav: `talon` shows `/talon-mark.svg`, the copy that `docs-kit tokens` makes of `phalcon/images/svg/talon-mark.svg`. The mark must be in `public/phalcon/images/svg/` of phalcon/assets. Empty or missing: no mark. |
+| `SITE_MARK` | Optional. The package of the mark after the name in the nav: `talon` shows `/talon-mark.svg`, the copy that `docs-kit tokens` makes of `phalcon/images/svg/talon-mark.svg`. The value is a package name (lowercase letters, digits and hyphens), and the mark must be in `public/phalcon/images/svg/` of phalcon/assets. Empty or missing: no mark. |
 | `SITE_DESCRIPTION` | One sentence on the package. |
 | `SITE_SHORT_NAME` | The name of the web app manifest, for a home screen. |
 | `SITE_URL` | The address of the site. |

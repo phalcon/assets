@@ -7,6 +7,8 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Fixed
 
 - The nav and the footer show copies in `public/` of the site, not files of assets.phalcon.io: `/falcon.svg` and `/<SITE_MARK>-mark.svg`. `docs-kit tokens` copies them from `phalcon/images/svg/`, as the favicons. The new site check `images` fails when a copy is missing or is not a safe SVG. After the move to this version, run `pnpm exec docs-kit tokens` in `docs/` once and commit the first copies. [#259](https://github.com/phalcon/assets/issues/259)
+- `SITE_MARK` must be a package name (lowercase letters, digits and hyphens): another value shows no mark and gets no copy, and the `images` check names it. A build or a dev run stops when an image copy is missing or `SITE_MARK` is not a package name. `docs-kit test` gives a note (a warning in GitHub Actions) for an image copy that git does not track. [#259](https://github.com/phalcon/assets/issues/259)
+- A `src/lib/site.mjs` that does not load stops a `docs-kit` command with a one-line message, not a stack trace. [#259](https://github.com/phalcon/assets/issues/259)
 
 ## [2.5.0](https://github.com/phalcon/assets/releases/tag/kit-v2.5.0) (2026-12-13)
 

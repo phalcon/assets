@@ -25,13 +25,19 @@ export function ensureSite(siteRoot) {
 /**
  * @param {string} siteRoot - The folder of the site (docs/).
  * @param {{ generated?: boolean }} [options] - `generated: false` before `docs-kit register`.
- * @throws {SiteError} When the folder is not a site, or has no generated files (`generated: true`).
+ * @throws {SiteError} When the folder is not a site, its src/lib/site.mjs does not load, or it has no generated
+ *   files (`generated: true`).
  * @returns {Promise<{ root: string, values: Record<string, any>, versions: string[], sidebars: Record<string, unknown> }>}
  */
 export async function loadSite(siteRoot, { generated = true } = {}) {
   ensureSite(siteRoot);
 
-  const values = await import(pathToFileURL(join(siteRoot, "src/lib/site.mjs")).href);
+  let values;
+  try {
+    values = await import(pathToFileURL(join(siteRoot, "src/lib/site.mjs")).href);
+  } catch (error) {
+    throw new SiteError(`docs-kit: src/lib/site.mjs of ${siteRoot} does not load: ${error.message}`);
+  }
   if (!generated) {
     return { root: siteRoot, values, versions: [], sidebars: {} };
   }

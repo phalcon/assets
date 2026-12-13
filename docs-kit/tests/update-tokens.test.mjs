@@ -61,6 +61,17 @@ test("the falcon and the mark are the bytes of phalcon/images/svg/", async () =>
   }
 });
 
+test("a mark value that is not a package name gets no copy", async () => {
+  const site = fixtureCopy("tokens-bad-mark");
+  const values = join(site, "src/lib/site.mjs");
+  writeFileSync(values, readFileSync(values, "utf8").replace('SITE_MARK = "talon"', 'SITE_MARK = "../x"'));
+
+  const results = await updateTokens(site, { args: ["--from", PHALCON], log: () => {} });
+
+  assert.deepEqual(results.filter((entry) => entry.copy.endsWith("-mark.svg")), []);
+  assert.equal(existsSync(join(site, "x-mark.svg")), false);
+});
+
 test("a site with no mark gets no mark copy", async () => {
   const site = fixtureCopy("tokens-no-mark");
   rmSync(join(site, "public"), { recursive: true });

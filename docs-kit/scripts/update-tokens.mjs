@@ -27,23 +27,12 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { siteImages } from "../src/lib/site-nav.mjs";
 import { loadSite } from "./site.mjs";
 import { usedBySite } from "./token-sources.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SOURCE = "https://assets.phalcon.io/phalcon";
-
-/**
- * The images of phalcon/images/svg/ that the nav and the footer show: the
- * falcon, and the mark of the package when the site has `SITE_MARK`. The site
- * has a copy of each at the root of public/.
- *
- * @param {{ SITE_MARK?: string }} values the values of the site
- * @returns {string[]}
- */
-export function siteImages(values) {
-  return ["falcon.svg", ...(values.SITE_MARK ? [`${values.SITE_MARK}-mark.svg`] : [])];
-}
 
 /**
  * @param {string} siteRoot - The folder of the site (docs/).

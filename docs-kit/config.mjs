@@ -17,6 +17,7 @@ import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig as defineNimbusConfig } from "@cloudflare/nimbus-docs";
 import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
+import { imageCopyProblems } from "./scripts/images.mjs";
 import { googleAnalytics, iconHead } from "./src/lib/head.mjs";
 import { stableVersion } from "./src/lib/versions.mjs";
 
@@ -35,9 +36,11 @@ const ROUTES = [
 /**
  * The integration of the kit: the shared routes, and the aliases of the kit
  * files: `@site/` is src/ of the site (its values and its live files), `@/`
- * is src/ of the kit (the imports of the nimbus components).
+ * is src/ of the kit (the imports of the nimbus components). A build or a dev
+ * run stops first when an image copy of the nav or the footer is missing
+ * (imageCopyProblems): with no copy, the page shows a broken image with no error.
  */
-function kitIntegration(root) {
+export function kitIntegration(root, values) {
   const siteSource = fileURLToPath(new URL("./src/", root));
   const kitSource = fileURLToPath(new URL("./src/", import.meta.url));
 
@@ -45,6 +48,11 @@ function kitIntegration(root) {
     name: "phalcon-docs-kit",
     hooks: {
       "astro:config:setup": ({ injectRoute, updateConfig }) => {
+        const problems = imageCopyProblems(fileURLToPath(root), values);
+        if (problems.length > 0) {
+          throw new Error(`docs-kit: ${problems.join("; ")}`);
+        }
+
         for (const [pattern, file] of ROUTES) {
           injectRoute({ pattern, entrypoint: new URL(`./src/pages/${file}`, import.meta.url), prerender: true });
         }
@@ -205,6 +213,6 @@ export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
       prefetchAll: true,
       defaultStrategy: "hover",
     },
-    integrations: [kitIntegration(root), cloudflareRedirects(stable), buildStampFile(), nimbusIntegration],
+    integrations: [kitIntegration(root, values), cloudflareRedirects(stable), buildStampFile(), nimbusIntegration],
   });
 }
