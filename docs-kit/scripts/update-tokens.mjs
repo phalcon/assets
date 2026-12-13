@@ -7,7 +7,10 @@
  * nav, from phalcon/repositories.json), and the icons public/favicon.ico,
  * public/favicon.svg, public/apple-touch-icon.png,
  * public/android-chrome-192x192.png and public/android-chrome-512x512.png
- * (from phalcon/favicons/, as bytes). The docs workflow runs it before the
+ * (from phalcon/favicons/, as bytes), and the images of the nav and the footer
+ * public/falcon.svg and public/<SITE_MARK>-mark.svg (from phalcon/images/svg/,
+ * as bytes; siteImages). The pages show the copies: the browser loads no file
+ * from assets.phalcon.io. The docs workflow runs it before the
  * tests and the build. It does not commit: the committed copies are the
  * default.
  *
@@ -24,10 +27,23 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { loadSite } from "./site.mjs";
 import { usedBySite } from "./token-sources.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SOURCE = "https://assets.phalcon.io/phalcon";
+
+/**
+ * The images of phalcon/images/svg/ that the nav and the footer show: the
+ * falcon, and the mark of the package when the site has `SITE_MARK`. The site
+ * has a copy of each at the root of public/.
+ *
+ * @param {{ SITE_MARK?: string }} values the values of the site
+ * @returns {string[]}
+ */
+export function siteImages(values) {
+  return ["falcon.svg", ...(values.SITE_MARK ? [`${values.SITE_MARK}-mark.svg`] : [])];
+}
 
 /**
  * @param {string} siteRoot - The folder of the site (docs/).
@@ -41,6 +57,7 @@ export async function updateTokens(siteRoot, { args = [], log = console.log, sou
   const { fromArgument, refresh } = await tool("design-refresh.mjs");
   const { cphalconStars } = await tool("stars.mjs");
   const site = (path) => join(siteRoot, path);
+  const { values } = await loadSite(siteRoot, { generated: false });
   const used = usedBySite(siteRoot, checks.usedTokens);
   const roles = checks.definedCodeRoles(readFileSync(join(KIT_ROOT, "src/styles/globals.css"), "utf8"));
 
@@ -101,6 +118,12 @@ export async function updateTokens(siteRoot, { args = [], log = console.log, sou
         name: "favicons/android-chrome-512x512.png",
         problems: (bytes) => checks.pngProblems(bytes, 512),
       },
+      ...siteImages(values).map((file) => ({
+        binary: true,
+        copy: site(`public/${file}`),
+        name: `images/svg/${file}`,
+        problems: checks.svgProblems,
+      })),
     ],
     from: fromArgument(args),
     log,

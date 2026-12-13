@@ -3,7 +3,8 @@
  * The shared footer of the Phalcon sites: the footer of phalcon.io, with the
  * classes of src/styles/common.css. The links come from src/footer.json, a
  * copy of phalcon/footer.json in phalcon/assets that the deploy workflow gets
- * again before every build.
+ * again before every build. The falcon is the copy in public/ of the site
+ * (docs-kit tokens).
  */
 import footer from "@site/footer.json";
 
@@ -14,7 +15,7 @@ const year = new Date().getFullYear();
   <div class="ph-footer__grid">
     <div>
       <div class="ph-footer__brand">
-        <img src="https://assets.phalcon.io/phalcon/images/svg/falcon.svg" alt="" class="ph-footer__logo" />
+        <img src="/falcon.svg" alt="" class="ph-footer__logo" />
         <span class="ph-footer__name">Phalcon</span>
       </div>
       <p class="ph-footer__tagline">{footer.tagline}</p>

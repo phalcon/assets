@@ -45,18 +45,16 @@ export const download = "https://phalcon.io/download";
 /** The GitHub link, with the star count of cphalcon. */
 export const github = "https://github.com/phalcon/cphalcon";
 
-/** The marks of the packages on assets.phalcon.io (public/phalcon/images/svg/ of phalcon/assets). */
-const MARKS = "https://assets.phalcon.io/phalcon/images/svg";
-
 /**
  * The mark of the package after the name in the nav: the `SITE_MARK` value of
- * the site (`talon` for talon-mark.svg), or null when the site has none. The
- * nav passes all the values of the site, so a site without the value needs no
- * change.
+ * the site (`talon` for /talon-mark.svg), or null when the site has none. The
+ * file is the copy in public/ of the site: `docs-kit tokens` copies it from
+ * phalcon/images/svg/ of phalcon/assets. The nav passes all the values of the
+ * site, so a site without the value needs no change.
  *
  * @param {{ SITE_MARK?: string }} values the values of the site
  * @returns {string | null}
  */
 export function siteMark(values) {
-  return values.SITE_MARK ? `${MARKS}/${values.SITE_MARK}-mark.svg` : null;
+  return values.SITE_MARK ? `/${values.SITE_MARK}-mark.svg` : null;
 }

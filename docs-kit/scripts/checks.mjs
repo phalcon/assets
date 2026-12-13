@@ -13,6 +13,7 @@ import { changelogPages, formatProblems, releases } from "./changelog.mjs";
 import { loadSite } from "./site.mjs";
 import { syncFiles } from "./sync.mjs";
 import { usedBySite } from "./token-sources.mjs";
+import { siteImages } from "./update-tokens.mjs";
 
 const KIT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -75,6 +76,18 @@ function iconProblems(siteRoot, tools) {
   };
 
   return Object.entries(problems).flatMap(([file, list]) => list.map((problem) => `public/${file}: ${problem}`));
+}
+
+/** The image copies of the nav and the footer (siteImages): each is in public/ and is a safe SVG. */
+function imageProblems(siteRoot, site, tools) {
+  return siteImages(site.values).flatMap((file) => {
+    const path = join(siteRoot, "public", file);
+    if (!existsSync(path)) {
+      return [`public/${file} does not exist: run docs-kit tokens`];
+    }
+
+    return tools.svgProblems(readFileSync(path)).map((problem) => `public/${file}: ${problem}`);
+  });
 }
 
 /** The footer copy: no problem, and Built with Phalcon links to the page on phalcon.io. */
@@ -200,6 +213,7 @@ export async function siteChecks(siteRoot, kitRoot = KIT_ROOT) {
     result("tokens", tokenProblems(siteRoot, tools)),
     result("code-theme", codeThemeCheck(siteRoot, kitRoot, tools)),
     result("icons", iconProblems(siteRoot, tools)),
+    result("images", imageProblems(siteRoot, site, tools)),
     result("footer", footerCheck(siteRoot, tools)),
     result("repositories", stars === null ? ["src/repositories.json has no star count for phalcon/cphalcon"] : []),
     result("common-css", commonCssProblems(siteRoot, kitRoot)),

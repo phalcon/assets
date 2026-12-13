@@ -27,7 +27,7 @@ docs/
 ├── pnpm-workspace.yaml            # synced: the packages that pnpm links into the site
 ├── nimbus.json                    # synced: the record of the nimbus components and version
 ├── serve                          # synced: the local dev server
-├── public/                        # live copies: the icons
+├── public/                        # live copies: the icons, the falcon, the mark (SITE_MARK)
 └── src/
     ├── lib/site.mjs               # by hand: the values of the site
     ├── lib/design-checks.mjs, design-refresh.mjs, stars.mjs   # live copies: the design tools
@@ -45,7 +45,8 @@ docs/
 - **Synced:** the same in every site. `docs-kit sync` writes them; `docs-kit test` fails when one differs.
 - **Live copies:** files of assets.phalcon.io. The docs workflow downloads them before each build
   (`docs-kit tools`, `docs-kit tokens`, the fan art and the sponsors); a failed download keeps the
-  committed copy. Nothing is committed.
+  committed copy. Nothing is committed. The pages show the copies: the browser loads no file from
+  assets.phalcon.io.
 - **Generated:** `docs-kit register` and `docs-kit changelog` write them before each build, dev
   run, type check and test.
 
@@ -64,7 +65,7 @@ only with its heading. `<repository>` and `<branch>` are the `CHANGELOG` values 
 | Value | What it is |
 |---|---|
 | `SITE_TITLE` | The name of the docs: the nav, the banners, the manifest. |
-| `SITE_MARK` | Optional. The package of the mark after the name in the nav: `talon` shows `https://assets.phalcon.io/phalcon/images/svg/talon-mark.svg`. The mark must be on assets.phalcon.io (`public/phalcon/images/svg/` of phalcon/assets). Empty or missing: no mark. |
+| `SITE_MARK` | Optional. The package of the mark after the name in the nav: `talon` shows `/talon-mark.svg`, the copy that `docs-kit tokens` makes of `phalcon/images/svg/talon-mark.svg`. The mark must be in `public/phalcon/images/svg/` of phalcon/assets. Empty or missing: no mark. |
 | `SITE_DESCRIPTION` | One sentence on the package. |
 | `SITE_SHORT_NAME` | The name of the web app manifest, for a home screen. |
 | `SITE_URL` | The address of the site. |

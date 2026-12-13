@@ -4,7 +4,7 @@
 // (scripts/checks.mjs).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -226,13 +226,29 @@ test("the nav has the name of the site in the name style of common.css", () => {
 });
 
 test("the nav shows the mark of the package after the name of the site", () => {
-  // The marks of assets.phalcon.io have one frame (42 x 24): 35 x 20 px next to the name. The name is next to it, so
+  // The marks of phalcon/assets have one frame (42 x 24): 35 x 20 px next to the name. The name is next to it, so
   // the image has no text. A site with no SITE_MARK has no image. Below 40rem the mark goes, as the Discord icon: at
   // 375 px "Phalcon Talon" with the mark runs 20 px under the search button.
   const nav = read("src/components/Header.astro");
 
   assert.match(nav, /\nconst mark = siteMark\(values\);\n/);
   assert.match(nav, /<span class="ph-nav__name">\{values\.SITE_TITLE\}<\/span>\s*\{mark && <img src=\{mark\} alt="" width="35" height="20" class="max-sm:hidden" \/>\}\s*<\/a>/);
+});
+
+test("the nav and the footer show the copy of the falcon in the site", () => {
+  // docs-kit tokens copies phalcon/images/svg/falcon.svg into public/ of the site.
+  assert.match(read("src/components/Header.astro"), /<img src="\/falcon\.svg" alt="" class="ph-nav__logo" \/>/);
+  assert.match(read("src/components/Footer.astro"), /<img src="\/falcon\.svg" alt="" class="ph-footer__logo" \/>/);
+});
+
+test("no source of the kit loads a file from assets.phalcon.io in the browser", () => {
+  // The rule of the sites: copy the assets into the site and serve the copies. The scripts of the kit download the
+  // copies (docs-kit tools, docs-kit tokens); the sources of the pages only name the copies.
+  const sources = readdirSync(join(KIT, "src"), { recursive: true })
+    .filter((file) => /\.(?:astro|css|mjs|mts|ts|tsx)$/.test(file) && !/\.test\.mjs$/.test(file))
+    .filter((file) => read(join("src", file)).includes("https://assets.phalcon.io"));
+
+  assert.deepEqual(sources, []);
 });
 
 test("the version picker of the nav has the size and the weight of the links of the nav", () => {
