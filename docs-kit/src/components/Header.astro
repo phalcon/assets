@@ -12,8 +12,8 @@
  * (not from 64rem, as on the other sites). The docs have no burger: below
  * 84rem the search button of the docs and the drawer button show, and the
  * drawer has the links of the nav (src/components/SiteLinks.astro). Below
- * 40rem the Discord icon goes (Discord is in the drawer): on a phone the
- * search is more important.
+ * 40rem the Discord icon goes (Discord is in the drawer), and so does the mark:
+ * on a phone the search is more important.
  */
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./ui/theme-toggle";
@@ -53,7 +53,7 @@ const mark = siteMark(values);
       <a href="/" class="ph-nav__brand">
         <img src="https://assets.phalcon.io/phalcon/images/svg/falcon.svg" alt="" class="ph-nav__logo" />
         <span class="ph-nav__name">{values.SITE_TITLE}</span>
-        {mark && <img src={mark} alt="" width="35" height="20" />}
+        {mark && <img src={mark} alt="" width="35" height="20" class="max-sm:hidden" />}
       </a>
       <VersionSwitcher collection={collection} entryId={entryId} />
     </div>
