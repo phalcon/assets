@@ -43,10 +43,12 @@ docs/
 
 - **By hand:** the files of the site. Only these change in a site PR.
 - **Synced:** the same in every site. `docs-kit sync` writes them; `docs-kit test` fails when one differs.
-- **Live copies:** files of assets.phalcon.io. The docs workflow downloads them before each build
-  (`docs-kit tools`, `docs-kit tokens`, the fan art and the sponsors); a failed download keeps the
-  committed copy. Nothing is committed. The pages show the copies: the browser loads no file from
-  assets.phalcon.io. A build or a dev run stops when a copy of the nav or the footer is missing.
+- **Live copies:** files of assets.phalcon.io. The site commits the first copies: `docs-kit tools`
+  and `docs-kit tokens` write them (step 5 of "A new site"), and the fan art and the sponsors come
+  from `starter/new/` (empty on purpose). The docs workflow downloads them again before each build
+  (`docs-kit tools`, `docs-kit tokens`, the fan art and the sponsors) and commits nothing; a failed
+  download keeps the committed copy. The pages show the copies: the browser loads no file from assets.phalcon.io. A
+  build or a dev run stops when a copy of the nav or the footer is missing.
 - **Generated:** `docs-kit register` and `docs-kit changelog` write them before each build, dev
   run, type check and test.
 
@@ -115,21 +117,35 @@ port, `docs/serve --build` to build the image again). Stop it before a build: bo
 
 ## A new site
 
+Take the kit files from the newest kit tag (the version that step 4 pins), as in "Move a site to
+the kit": the files of `master` can change after the tag.
+
 1. Copy `starter/new/` into `docs/` of the repository: `docs.yml` goes to `.github/workflows/`,
    the lines of `gitignore.txt` go into `.gitignore` of the repository root, and both files leave
-   `docs/`.
+   `docs/`. If `docs/` has files of its own (for example a Markdown text), move their text into the
+   pages and remove them: `docs/` has only the site. A PHP package also gets `/docs export-ignore`
+   in `.gitattributes`, so that Composer does not download the site.
 2. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/`: the files that
    `docs-kit sync` writes. They must be there before the first install: pnpm reads
    `pnpm-workspace.yaml` (the packages that it links into the site) only at install.
 3. Replace each `TODO` (the values, the name and the port of `package.json`, the pages). Ports in
-   use: 4321 (the documentation and the blog), 4322 (migrations), 4323 (crest), 4324 (cli-options-parser).
-4. The kit of `package.json` (from the starter) is the file of the release of a kit tag:
-   `https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz`.
-   Pin the caller to the commit of the same tag (`git rev-parse kit-vX.Y.Z^{commit}` in
-   phalcon/assets): `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
+   use: 4321 (the documentation and the blog), 4322 (migrations), 4323 (crest),
+   4324 (cli-options-parser), 4325 (talon). `README.md` and `AGENT.md` of `docs/` have no `TODO`:
+   add the facts of the site at their end if a reader needs them (the versions, the changelog, the
+   release steps).
+4. The starter of a kit tag has the kit of that version in `package.json` (the file of the release:
+   `https://github.com/phalcon/assets/releases/download/kit-vX.Y.Z/phalcon-docs-kit-X.Y.Z.tgz`) and
+   the comment `# kit-vX.Y.Z` in `docs.yml`. Replace the `TODO` of `docs.yml` with the commit of the
+   same tag (`git fetch --tags`, then `git rev-parse kit-vX.Y.Z^{commit}` in phalcon/assets):
+   `uses: phalcon/assets/.github/workflows/docs-site.yml@<commit> # kit-vX.Y.Z`.
 5. In `docs/`: `pnpm install`, `pnpm exec docs-kit tools`, `pnpm exec docs-kit tokens` (the first
-   copies of the live files), then `pnpm build` and `pnpm test`.
-6. Add the site to `docs-kit/sites.json` of phalcon/assets, so that each kit change builds it.
+   copies of the live files: commit them), then `pnpm build` and `pnpm test`, the cards in the
+   Puppeteer image of the kit and `pnpm exec docs-kit check-og` (the commands of step 7 of "Move a
+   site to the kit"), `pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check` and
+   `pnpm exec docs-kit check-icons`.
+6. After the merge of the site: add the site to `docs-kit/sites.json` of phalcon/assets, so that
+   each kit change builds it, and run `docs-kit/run node scripts/check-sites.mjs <site>` from the
+   root of phalcon/assets (the check clones the default branch of the site).
 7. Outside the repository: a Cloudflare Pages project on the `production` branch (no build
    command, the output folder is the root of the branch, no preview deployments), the domain, and a
    repository rule that lets the workflow push with `--force` to `production`.

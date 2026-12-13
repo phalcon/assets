@@ -2,6 +2,16 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- The docs CI of the kit builds and checks talon (`sites.json`), as cli-options-parser, crest and migrations. [#261](https://github.com/phalcon/assets/issues/261)
+
+### Changed
+
+- The README section "A new site" gives the steps that the talon site found missing: the kit files from the newest kit tag, a `docs/` with only the site (and `/docs export-ignore` for a PHP package), the facts of a site in `docs/README.md` and `AGENT.md`, the port 4325 (talon), the `TODO` of `docs.yml` after `git fetch --tags`, the first live copies committed, the checks before the PR, and the site check after the merge. The section "The files of a site" tells where the first live copies come from, and that the docs workflow commits nothing. [#261](https://github.com/phalcon/assets/issues/261)
+
 ## [2.5.1](https://github.com/phalcon/assets/releases/tag/kit-v2.5.1) (2026-12-13)
 
 ### Fixed
