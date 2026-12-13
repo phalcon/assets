@@ -35,6 +35,73 @@ test("a new site and a move write the shared files before the first install", ()
   }
 });
 
+/** The text of step `number` of "A new site", to the next step. */
+function newSiteStep(number) {
+  const steps = section(read("../README.md"), "## A new site");
+  const start = steps.indexOf(`\n${number}. `);
+  assert.ok(start >= 0, `no step ${number} in A new site`);
+  const end = steps.indexOf(`\n${number + 1}. `, start);
+
+  return steps.slice(start, end < 0 ? undefined : end);
+}
+
+test("a new site takes the kit files from the kit version of the pin", () => {
+  // The starter and the shared files change between kit versions.
+  const steps = section(read("../README.md"), "## A new site");
+
+  assert.ok(steps.slice(0, steps.indexOf("\n1. ")).includes("kit version of the pin"), "the source of the kit files");
+});
+
+test("a new site keeps only the site in docs/, and out of the archive of a PHP package", () => {
+  // talon had its own docs/index.md; Composer downloads the GitHub archive, which reads .gitattributes.
+  const step = newSiteStep(1);
+
+  assert.ok(step.includes("`docs/` has only the site"), "the own files of docs/");
+  assert.ok(step.includes("/docs export-ignore"), "the Composer archive");
+});
+
+test("a new site adds the facts of the site to docs/README.md and AGENT.md", () => {
+  // The starter files have no TODO, so the step that replaces each TODO does not reach them.
+  assert.ok(newSiteStep(3).includes("`AGENT.md`"), "the facts of the site");
+});
+
+test("a new site lists the port of each site of sites.json", () => {
+  // Two sites on one port cannot run their dev servers together.
+  const step = newSiteStep(3);
+
+  for (const { name } of JSON.parse(read("../sites.json"))) {
+    assert.match(step, new RegExp(`\\d{4} \\(${name}\\)`), `no port for ${name}`);
+  }
+});
+
+test("a new site pins the caller to the commit of a fetched tag", () => {
+  // The starter has the release address and the tag comment; only the commit is a TODO. A clone can miss a new tag.
+  const step = newSiteStep(4);
+
+  assert.ok(step.includes("`TODO` of `docs.yml`"), "the TODO of the caller");
+  assert.ok(step.includes("git fetch --tags"), "the tags first");
+});
+
+test("a new site commits the first live copies", () => {
+  // The docs workflow downloads the copies again and commits nothing: the first copies come from the site.
+  assert.ok(newSiteStep(5).includes("commit them"), "step 5 commits the first copies");
+  assert.ok(section(read("../README.md"), "## The files of a site").includes("The site commits the first copies"), "the files of a site");
+});
+
+test("a new site runs the checks of the docs workflow before its PR", () => {
+  // The site job builds, tests, makes the cards and checks them; the type check, the lint and the icons catch the rest.
+  const step = newSiteStep(5);
+
+  for (const command of ["cards", "pnpm exec docs-kit check-og", "pnpm typecheck", "pnpm lint:docs", "pnpm exec docs-kit check-icons"]) {
+    assert.ok(step.includes(command), `step 5 has no ${command}`);
+  }
+});
+
+test("a new site runs the kit check of the site after it adds the site to sites.json", () => {
+  // The kit CI builds the default branch of each site of sites.json: the same check, run before the PR.
+  assert.ok(newSiteStep(6).includes("docs-kit/run node scripts/check-sites.mjs <site>"), "step 6 has no site check");
+});
+
 test("a move builds the baseline and reads the values before it removes the old files from git", () => {
   // The compare of the move needs the build of before, and the delete removes the files that have the values.
   const steps = section(read("../README.md"), "## Move a site to the kit");

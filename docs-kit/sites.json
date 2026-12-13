@@ -13,5 +13,10 @@
     "name": "migrations",
     "repository": "phalcon/migrations",
     "folder": "docs"
+  },
+  {
+    "name": "talon",
+    "repository": "phalcon/talon",
+    "folder": "docs"
   }
 ]
