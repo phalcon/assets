@@ -43,10 +43,11 @@ docs/
 
 - **By hand:** the files of the site. Only these change in a site PR.
 - **Synced:** the same in every site. `docs-kit sync` writes them; `docs-kit test` fails when one differs.
-- **Live copies:** files of assets.phalcon.io. The site commits the first copies (step 5 of "A new
-  site"). The docs workflow downloads them again before each build (`docs-kit tools`,
-  `docs-kit tokens`, the fan art and the sponsors) and commits nothing; a failed download keeps the
-  committed copy. The pages show the copies: the browser loads no file from assets.phalcon.io. A
+- **Live copies:** files of assets.phalcon.io. The site commits the first copies: `docs-kit tools`
+  and `docs-kit tokens` write them (step 5 of "A new site"), and the fan art and the sponsors come
+  from `starter/new/` (empty on purpose). The docs workflow downloads them again before each build
+  (`docs-kit tools`, `docs-kit tokens`, the fan art and the sponsors) and commits nothing; a failed
+  download keeps the committed copy. The pages show the copies: the browser loads no file from assets.phalcon.io. A
   build or a dev run stops when a copy of the nav or the footer is missing.
 - **Generated:** `docs-kit register` and `docs-kit changelog` write them before each build, dev
   run, type check and test.
@@ -116,7 +117,8 @@ port, `docs/serve --build` to build the image again). Stop it before a build: bo
 
 ## A new site
 
-Take the kit files from the kit version of the pin, as in "Move a site to the kit".
+Take the kit files from the newest kit tag (the version that step 4 pins), as in "Move a site to
+the kit": the files of `master` can change after the tag.
 
 1. Copy `starter/new/` into `docs/` of the repository: `docs.yml` goes to `.github/workflows/`,
    the lines of `gitignore.txt` go into `.gitignore` of the repository root, and both files leave
