@@ -92,7 +92,7 @@ test("a new site runs the checks of the docs workflow before its PR", () => {
   // The site job builds, tests, makes the cards and checks them; the type check, the lint and the icons catch the rest.
   const step = newSiteStep(5);
 
-  for (const command of ["cards", "pnpm exec docs-kit check-og", "pnpm typecheck", "pnpm lint:docs", "pnpm exec docs-kit check-icons"]) {
+  for (const command of ["cards", "pnpm exec docs-kit check-og", "pnpm typecheck", "pnpm lint:docs", "pnpm exec docs-kit nimbus check", "pnpm exec docs-kit check-icons"]) {
     assert.ok(step.includes(command), `step 5 has no ${command}`);
   }
 });

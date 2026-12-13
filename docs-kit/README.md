@@ -139,7 +139,8 @@ Take the kit files from the kit version of the pin, as in "Move a site to the ki
 5. In `docs/`: `pnpm install`, `pnpm exec docs-kit tools`, `pnpm exec docs-kit tokens` (the first
    copies of the live files: commit them), then `pnpm build` and `pnpm test`, the cards in the
    Puppeteer image of the kit and `pnpm exec docs-kit check-og` (the commands of step 7 of "Move a
-   site to the kit"), `pnpm typecheck`, `pnpm lint:docs` and `pnpm exec docs-kit check-icons`.
+   site to the kit"), `pnpm typecheck`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check` and
+   `pnpm exec docs-kit check-icons`.
 6. After the merge of the site: add the site to `docs-kit/sites.json` of phalcon/assets, so that
    each kit change builds it, and run `docs-kit/run node scripts/check-sites.mjs <site>` from the
    root of phalcon/assets (the check clones the default branch of the site).
