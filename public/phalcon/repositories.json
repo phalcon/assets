@@ -87,14 +87,14 @@
             "url": "https://github.com/phalcon/talon",
             "stars": 3,
             "stable": {
-                "tag": "v1.0.5",
-                "version": "1.0.5",
-                "date": "2026-11-28"
+                "tag": "v2.0.0",
+                "version": "2.0.0",
+                "date": "2026-12-15"
             },
             "latest": {
-                "tag": "v1.0.5",
-                "version": "1.0.5",
-                "date": "2026-11-28"
+                "tag": "v2.0.0",
+                "version": "2.0.0",
+                "date": "2026-12-15"
             }
         },
         {
