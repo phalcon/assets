@@ -3,7 +3,7 @@
         {
             "id": "phalcon/cphalcon",
             "url": "https://github.com/phalcon/cphalcon",
-            "stars": 10819,
+            "stars": 10820,
             "stable": {
                 "tag": "v5.24.2",
                 "version": "5.24.2",
@@ -72,14 +72,14 @@
             "url": "https://github.com/phalcon/crest",
             "stars": 1,
             "stable": {
-                "tag": "v1.0.1",
-                "version": "1.0.1",
-                "date": "2026-12-13"
+                "tag": "v1.0.2",
+                "version": "1.0.2",
+                "date": "2026-12-19"
             },
             "latest": {
-                "tag": "v1.0.1",
-                "version": "1.0.1",
-                "date": "2026-12-13"
+                "tag": "v1.0.2",
+                "version": "1.0.2",
+                "date": "2026-12-19"
             }
         },
         {
