@@ -2,7 +2,11 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
-## [Unreleased]
+## [2.5.2](https://github.com/phalcon/assets/releases/tag/kit-v2.5.2) (2026-12-24)
+
+### Fixed
+
+- A pnpm override `css-select: ^7.0.0` in `docs-kit/pnpm-workspace.yaml`, `docs-kit/starter/shared/pnpm-workspace.yaml` (`docs-kit sync` writes it into each site) and the fixture. svgo 4.1.0 (Astro) allows only css-select `^6`, which uses domutils 3; domutils 4.1.0 has the fix of six advisories.
 
 ### Added
 
