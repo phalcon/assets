@@ -108,11 +108,7 @@ The tools run in Docker:
 
    With no package, it installs the kit and the fixture, and shows `pnpm outdated`, the newest Puppeteer and one line for each override of `docs-kit/pnpm-workspace.yaml` (for example after a change by hand of a `pnpm-workspace.yaml`). If a step fails, it names the step. To go back: `git checkout -- docs-kit docs-kit-fixture`. This also removes the changes that were in these folders before the run (for example your review edits): the command lists them.
 
-   An override line says `still needed` (the versions without the override, and the packages that use them) or `no longer needed`. A line `warning: cannot check override …` means that the check did not run: keep the override, and read the cause at the end of the line. Each override has a comment that says when to remove it. The check resolves a new lock without the override, with no old lock, in `.tmp/override-check/`, and changes no kit file. Thus `no longer needed` means that the newest versions of the packages that use it accept the fixed version; a lock of yours can still have an older one. For `no longer needed`:
-   - remove the override and its comment from the three `pnpm-workspace.yaml` files (`docs-kit/`, `docs-kit/starter/shared/`, `docs-kit-fixture/docs/`), and from the root `package.json` if it is there;
-   - run `docs-kit/update`, and `docs-kit/run --in . npm install` for the root `package.json`;
-   - make sure that no lock has the package below the old floor: `grep -o -E '<package>@[0-9.]+' docs-kit/pnpm-lock.yaml docs-kit-fixture/docs/pnpm-lock.yaml`, and `jq -r '.packages | to_entries[] | select(.key | endswith("node_modules/<package>")) | .value.version' package-lock.json`. If a lock has an older version, update the package that uses it (the last `still needed` line names it), or keep the override;
-   - release a patch.
+   For the override lines, see "Lock and unlock a package" below.
 2. For a nimbus-docs move, it runs `nimbus-docs migrate --dry-run`:
    - with no migration and no required review, it records the version in `docs-kit/nimbus.json` (`migrate --yes`), and adds the optional reviews to the changelog line;
    - else it stops before the fixture. Read the reviews (`docs-kit/run pnpm exec nimbus-docs migrate --dry-run`) and make them in the kit. A review that names `astro.config.ts` applies to `docs-kit/config.mjs` and `docs-kit/starter/shared/astro.config.ts`. Then `docs-kit/update --reviewed` records the version and installs the fixture.
@@ -122,6 +118,41 @@ The tools run in Docker:
 4. Commit `docs-kit/package.json`, the changelog and the two lock files, `docs-kit/pnpm-lock.yaml` and `docs-kit-fixture/docs/pnpm-lock.yaml` (a kit test checks that both have the nimbus version of the kit). Then release (below), in the same pull request.
 
 If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-kit-fixture/docs pnpm exec nimbus-docs migrate --dry-run`) and copy its `nimbus.json` to `docs-kit/`.
+
+**Lock and unlock a package.** A lock is a pnpm or npm override. It forces the version of a package that a dependency of the kit brings in, for example when Dependabot reports a package and no update of its parent has the fix. Each override has a comment that says why it is there and when to remove it.
+
+To lock a package:
+
+1. Find the packages that use it: `docs-kit/run pnpm why <package>`, and `docs-kit/run --in . npm ls <package>` for the assets site. First try to update the direct dependency (`docs-kit/update astro`). Add an override only when the newest version of the parent does not accept the fixed version.
+2. Select the package to override. When the fix is in a new major, override the nearest parent that accepts this major, not the package itself. For example, `domutils` 4.1.0 has a fix, `css-select` 6 uses `domutils` 3 and `css-select` 7 uses `domutils` 4: override `css-select`. Read the release notes of the new major, and make sure that the package above it (here `svgo`) still works with it.
+3. Add the override, with its comment, to the three `pnpm-workspace.yaml` files (`docs-kit/`, `docs-kit/starter/shared/`, `docs-kit-fixture/docs/`). The `starter/shared/` and fixture files must be the same:
+
+   ```yaml
+   overrides:
+     # <parent> <version> allows only <package> <old range>. <fixed version> has the fix of <advisories>.
+     # Remove when <parent> allows <package> <fixed version> or later.
+     <package>: ^<fixed version>
+   ```
+
+   If the root `package-lock.json` also has the package, add it to `overrides` of the root `package.json`.
+4. Update the lock files and check them (below). `docs-kit/update` must show `still needed` for the new override.
+5. Add a line to `docs-kit/CHANGELOG.md`, run the tests, the build and the checks, then release a patch. An override in the kit does not apply to a site that installs the kit: each site must move to the new kit version (see "How the sites get a new kit version" below). `docs-kit sync` writes the override there, and the install after it updates the lock file.
+
+To unlock a package:
+
+1. Run `docs-kit/update` with no package. It shows one line for each override of `docs-kit/pnpm-workspace.yaml`:
+   - `still needed` (the versions without the override, and the packages that use them): keep it;
+   - `no longer needed`: remove it. The check resolves a new lock without the override, with no old lock, in `.tmp/override-check/`, and changes no kit file. Thus this line means that the newest versions of the packages that use it accept the fixed version; a lock of yours can still have an older one;
+   - `warning: cannot check override …` means that the check did not run: keep the override, and read the cause at the end of the line.
+2. Remove the override and its comment from the three `pnpm-workspace.yaml` files, and from the root `package.json` if it is there.
+3. Update the lock files and check them (below). If a lock has a version below the old floor, update the package that uses it (the last `still needed` line names it), or keep the override. When the override was on a parent, also check the package with the advisory (for `css-select`, check `domutils`).
+4. Add a line to `docs-kit/CHANGELOG.md`, run the tests, the build and the checks, then release a patch.
+
+To update the lock files and check them:
+
+- the kit and the fixture: `docs-kit/update`;
+- the assets site: `docs-kit/run --in . npm install --package-lock-only`, then the install command of the assets site (`npm ci`, above);
+- the versions in the locks: `grep -o -E '<package>@[0-9.]+' docs-kit/pnpm-lock.yaml docs-kit-fixture/docs/pnpm-lock.yaml`, and `jq -r '.packages | to_entries[] | select(.key | endswith("node_modules/<package>")) | .value.version' package-lock.json`.
 
 **Release a kit version.**
 
@@ -144,7 +175,15 @@ If a review needs a site, run `migrate` in the fixture (`docs-kit/run --in docs-
    - in the `check` job, because of the network: run the failed job again;
    - in the `check` job, because the file is not the packed file or a new site cannot install it: the release is bad. A release cannot change (release immutability): fix it with a new patch version.
 
-**How the sites get a new kit version.** The next `update-all-projects` run of the team moves each site to the newest kit tag of its major that has a green release run. It changes `docs/package.json` (the release address), the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. To move a site by hand, change its two pins, then run `pnpm install` and `pnpm exec docs-kit sync` in its `docs/`.
+**How the sites get a new kit version.** The next `update-all-projects` run of the team moves each site to the newest kit tag of its major that has a green release run. It changes `docs/package.json` (the release address), the caller `.github/workflows/docs.yml`, the lock file, and the synced files (`docs-kit sync`). The CI of each site builds and checks the change. A new major kit version is reported, not written: `--major phalcon/assets` writes it. To move a site by hand, change its two pins, then run this in the root of the site repository (there are no tools on the host):
+
+```bash
+mkdir -p docs/.tmp
+docker run --rm -v "$PWD":/repo -w /repo/docs -e TMPDIR=/repo/docs/.tmp phalcon-docs \
+    sh -c 'pnpm install && pnpm exec docs-kit sync && pnpm install'
+```
+
+The second install updates the lock file when `docs-kit sync` changes `pnpm-workspace.yaml`.
 
 #### Colors, fonts, the nav and the footer
 
