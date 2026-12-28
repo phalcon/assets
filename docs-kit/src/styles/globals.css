@@ -741,7 +741,7 @@ pre.astro-code .highlighted-word {
 	/* You are here: the one place the sidebar uses the brand. */
 	:is(.nb-sidebar-link, :is([data-nb-sidebar], [data-nb-api-nav], [data-nb-nav-results]) li > a)[aria-current="page"] {
 		background-color: var(--nb-brand-wash);
-		color: var(--nb-brand);
+		color: var(--nb-foreground);
 	}
 	:is(.nb-sidebar-link, :is([data-nb-sidebar], [data-nb-api-nav], [data-nb-nav-results]) li > a):focus-visible,
 	:is(.nb-sidebar-row, :is([data-nb-sidebar], [data-nb-api-nav]) details > summary):focus-visible {

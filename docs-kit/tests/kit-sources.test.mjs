@@ -121,6 +121,14 @@ test("the brand and the corners of nimbus have the Phalcon values", () => {
   assert.doesNotMatch(globals, /--nb-m-|--nb-code-rail-width/);
 });
 
+test("the current page of the sidebar has the text color on the tint of the brand", () => {
+  // nimbus writes it in the brand color. The Phalcon accent on its tint has a contrast of 2.9:1 in light mode.
+  const rule = /\[aria-current="page"\] \{([^}]*)\}/.exec(globals)?.[1] ?? "";
+
+  assert.match(rule, /background-color: var\(--nb-brand-wash\);/);
+  assert.match(rule, /\scolor: var\(--nb-foreground\);/);
+});
+
 test("the search starts in the version of the page, and the reader can search all versions", () => {
   const dialog = read("src/components/ui/search/SearchDialog.astro");
   const client = read("src/components/ui/search/search.client.ts");

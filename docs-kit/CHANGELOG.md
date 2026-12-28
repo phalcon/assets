@@ -16,7 +16,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 - `astro` from `~7.5.0` to `~7.5.3`.
 - `@cloudflare/nimbus-docs` from `0.20.2` to `0.21.1`.
 - The source files of the kit follow the nimbus template 0.10.0 (before: 0.6.6), and `popover` and `version-switcher` follow nimbus 0.21.1. The Phalcon colors, fonts and heading sizes, the shared nav and the footer stay. `robots.txt` has no `Content-Signal` line, which nimbus adds.
-- The look of the pages, from nimbus: the text is 16px (before: 15px), the current page of the sidebar has the accent color, the tables have smaller text and a plain header row, and scroll on a phone, a heading is nearer to a card, a table or a note below it, the previous and next links are one bar, and the commands of `PackageManagers` have the colors of the code blocks.
+- The look of the pages, from nimbus: the text is 16px (before: 15px), the current page of the sidebar has a tint of the accent color, the tables have smaller text and a plain header row, and scroll on a phone, a heading is nearer to a card, a table or a note below it, the previous and next links are one bar, and the commands of `PackageManagers` have the colors of the code blocks.
 - The sidebar shows from 48rem (before: 64rem), and its filter only when the sidebar has 12 links or more.
 - The links in the Markdown copies are absolute, and `/<version>/llms.txt` has the order of the sidebar.
 - The pnpm override `cross-spawn: ^7.1.1` is gone from `docs-kit/pnpm-workspace.yaml`, `docs-kit/starter/shared/pnpm-workspace.yaml` (`docs-kit sync` writes it into each site) and the fixture: nimbus-docs has cross-spawn 8.
