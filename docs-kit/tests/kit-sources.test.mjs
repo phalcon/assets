@@ -47,6 +47,7 @@ const modeColors = (mode) => {
     ["--nb-border-strong", role("border-strong")],
     ["--nb-card", role("surface")],
     ["--nb-foreground", role("text")],
+    ["--nb-marker", role("marker")],
     ["--nb-muted", hover],
     ["--nb-muted-foreground", role("muted")],
     ["--nb-primary", role("accent")],

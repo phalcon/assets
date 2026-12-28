@@ -80,6 +80,9 @@
 	--nb-warning-foreground: var(--ph-light-warning);
 	--nb-warning-muted: var(--ph-light-warning-bg);
 
+	/* The version markers (Since.astro) */
+	--nb-marker: var(--ph-light-marker);
+
 	--nb-danger: var(--ph-light-danger);
 	--nb-danger-foreground: var(--ph-light-danger);
 	--nb-danger-muted: var(--ph-light-danger-bg);
@@ -193,6 +196,8 @@
 	--nb-warning: var(--ph-dark-warning);
 	--nb-warning-foreground: var(--ph-dark-warning);
 	--nb-warning-muted: var(--ph-dark-warning-bg);
+
+	--nb-marker: var(--ph-dark-marker);
 
 	--nb-danger: var(--ph-dark-danger);
 	--nb-danger-foreground: var(--ph-dark-danger);

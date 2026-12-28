@@ -6,6 +6,7 @@
 
 import { Aside } from "./components/ui/aside";
 import Render from "./components/Render.astro";
+import Since from "./components/Since.astro";
 import { Card } from "./components/ui/card";
 import { CardGrid } from "./components/ui/card-grid";
 import { PackageManagers } from "./components/ui/package-managers";
@@ -19,6 +20,7 @@ export const components = {
   CardGrid,
   PackageManagers,
   Render,
+  Since,
   Sponsors,
   Step,
   Steps,

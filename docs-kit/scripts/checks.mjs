@@ -6,10 +6,11 @@
  * live tools of the site (src/lib/design-checks.mjs).
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { sinceProblems } from "../src/lib/since.mjs";
 import { siteImages } from "../src/lib/site-nav.mjs";
 import { productName } from "../src/lib/versions.mjs";
 import { changelogPages, formatProblems, releases } from "./changelog.mjs";
@@ -214,6 +215,19 @@ function gitignoreProblems(siteRoot, kitRoot) {
   return wanted.filter((line) => !lines.has(line)).map((line) => `.gitignore of the repository has no line ${line}`);
 }
 
+/** The version markers (`<Since>`) of the pages: each one is a version that its folder can have. */
+function markerProblems(site) {
+  return site.versions.flatMap((version) => {
+    const folder = `docs-${version}`;
+    const root = join(site.root, "src/content", folder);
+
+    return readdirSync(root, { recursive: true })
+      .filter((file) => file.endsWith(".mdx"))
+      .sort()
+      .flatMap((file) => sinceProblems(readFileSync(join(root, file), "utf8"), version).map((problem) => `${folder}/${file}: ${problem}`));
+  });
+}
+
 /**
  * @param {string} siteRoot - The folder of the site (docs/), after `docs-kit register`.
  * @param {string} [kitRoot] - The folder of the kit.
@@ -238,6 +252,7 @@ export async function siteChecks(siteRoot, kitRoot = KIT_ROOT) {
     result("starter", starterProblems(siteRoot, kitRoot)),
     { name: "pin", ...pinCheck(siteRoot) },
     result("changelog", changelogProblems(siteRoot, site)),
+    result("markers", markerProblems(site)),
     result("package-scripts", packageScriptProblems(siteRoot)),
     result("gitignore", gitignoreProblems(siteRoot, kitRoot)),
   ];

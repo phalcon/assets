@@ -197,3 +197,11 @@ test("a repository .gitignore without the generated files is a problem", async (
 
   assert.ok(problems.some((problem) => problem.includes("docs/src/pages/")), problems.join("\n"));
 });
+
+test("a marker that the folder cannot have is a markers problem", async () => {
+  const site = registeredSite("checks-markers");
+  const page = join(site, "src/content/docs-1.0/introduction.mdx");
+  writeFileSync(page, `${readFileSync(page, "utf8")}\n<Since v="1.0" /> Correct.\n\n<Since v="1.1" /> Too new.\n`);
+
+  assert.deepEqual(await problemsOf(site, "markers"), ['docs-1.0/introduction.mdx: <Since v="1.1" /> is newer than the folder 1.0']);
+});

@@ -54,6 +54,7 @@ const REQUIRED_ROLES = [
     'info',
     'info-bg',
     'kicker',
+    'marker',
     'muted',
     'panel',
     'ring',
@@ -609,18 +610,24 @@ function tokenProblems(string $css): array
             }
         }
 
-        $background = resolvedHex($tones[$tone]['code-bg'] ?? '', $palette);
-
         foreach ($tones[$tone] as $role => $value) {
-            if (!str_starts_with($role, 'syntax-')) {
+            // The roles for small text: the code on its panel, the version markers on the page.
+            $surface = match (true) {
+                'marker' === $role => 'bg',
+                str_starts_with($role, 'syntax-') => 'code-bg',
+                default => null,
+            };
+
+            if (null === $surface) {
                 continue;
             }
 
             $name = "--ph-{$tone}-{$role}";
+            $background = resolvedHex($tones[$tone][$surface] ?? '', $palette);
             $color = resolvedHex($value, $palette);
 
             if (null === $color || null === $background) {
-                $problems[] = $name . ": the contrast needs a palette color here and in --ph-{$tone}-code-bg";
+                $problems[] = $name . ": the contrast needs a palette color here and in --ph-{$tone}-{$surface}";
 
                 continue;
             }
@@ -629,10 +636,11 @@ function tokenProblems(string $css): array
 
             if ($ratio < MIN_CONTRAST) {
                 $problems[] = sprintf(
-                    '%s: contrast %.2f:1 on --ph-%s-code-bg, below %.1f:1',
+                    '%s: contrast %.2f:1 on --ph-%s-%s, below %.1f:1',
                     $name,
                     $ratio,
                     $tone,
+                    $surface,
                     MIN_CONTRAST
                 );
             }

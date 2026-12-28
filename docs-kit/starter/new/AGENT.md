@@ -19,8 +19,8 @@
     `description` is the description of the page for search engines and link
     previews.
   - Use only the MDX components of the kit, with no import: `Aside`, `Card`,
-    `CardGrid`, `PackageManagers`, `Render`, `Sponsors`, `Step`, `Steps`,
-    `TabItem` and `Tabs`.
+    `CardGrid`, `PackageManagers`, `Render`, `Since`, `Sponsors`, `Step`,
+    `Steps`, `TabItem` and `Tabs`.
   - Escape a bare `<` in MDX: `<` before an uppercase letter or a word that is
     not an HTML tag starts a component. Write `&lt;`, or put the text in a code
     span or a code block.
