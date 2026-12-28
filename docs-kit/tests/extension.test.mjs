@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { nimbusOptions } from "../config.mjs";
 import { EXTENSION_EXPORTS, loadExtension } from "../scripts/extension.mjs";
 import { SiteError } from "../scripts/site.mjs";
 import { fixtureCopy } from "./support.mjs";
@@ -83,4 +84,24 @@ test("docs-kit register prints the problem with no stack trace, and keeps the pa
   assert.match(result.stderr, /^docs-kit: src\/lib\/extend\.mjs/);
   assert.doesNotMatch(result.stderr, /\n\s+at /);
   assert.ok(existsSync(page));
+});
+
+test("the nimbus options have the parts of the extension after the parts of the kit", () => {
+  const plugin = { name: "probe" };
+  const render = () => "(probe)";
+  const extension = { hastPlugins: [plugin], markdownComponents: { Probe: { revision: "1", render } } };
+  const { markdown } = nimbusOptions({ generated: { extension } });
+
+  assert.equal(markdown.hastPlugins.length, 2);
+  assert.equal(markdown.hastPlugins[1], plugin);
+  assert.deepEqual(Object.keys(markdown.componentMap), ["Since", "Probe"]);
+  assert.equal(markdown.componentMap.Probe.render, render);
+});
+
+test("the nimbus options of a site with no extension have only the parts of the kit", () => {
+  const { markdown } = nimbusOptions({ generated: { extension: {} } });
+
+  assert.equal(markdown.hastPlugins.length, 1);
+  assert.deepEqual(Object.keys(markdown.componentMap), ["Since"]);
+  assert.equal(markdown.componentMap.Since.render({ attrs: { v: "1.2" }, children: "" }), "(1.2+)");
 });

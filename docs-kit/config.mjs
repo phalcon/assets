@@ -5,7 +5,8 @@
  *
  * - `root`: the folder of the site, `new URL("./", import.meta.url)`;
  * - `values`: the module src/lib/site.mjs of the site;
- * - `generated`: the module src/versions.generated.mjs (`docs-kit register`);
+ * - `generated`: the module src/versions.generated.mjs (`docs-kit register`),
+ *   with the extension of the site (src/lib/extend.mjs);
  * - `tools`: the module src/lib/design-checks.mjs, the live copy of the design
  *   tools of phalcon/assets in the site.
  */
@@ -19,6 +20,8 @@ import { defineConfig as defineNimbusConfig } from "@cloudflare/nimbus-docs";
 import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
 import { imageCopyProblems } from "./scripts/images.mjs";
 import { googleAnalytics, iconHead } from "./src/lib/head.mjs";
+import { pageRedirects, redirectLines } from "./src/lib/redirects.mjs";
+import { sinceMarkdown } from "./src/lib/since.mjs";
 import { stableVersion } from "./src/lib/versions.mjs";
 
 /** The shared routes: the pattern and the file under src/pages/ of the kit. */
@@ -75,22 +78,15 @@ export function kitIntegration(root, values) {
 /**
  * Cloudflare Pages reads `_redirects` from the build root and serves real
  * 301s from it at the edge. Written here rather than committed to public/
- * so the stable version comes from the values and cannot go stale. First
- * match wins, so the exact paths precede the wildcard. Bare `/latest` needs
- * its own line, and `/latest/` too, or the wildcard sends it to
- * `/<stable>/`, which is only a meta-refresh stub and costs an extra hop.
+ * so the stable version comes from the values and cannot go stale. The lines
+ * are in src/lib/redirects.mjs.
  */
-function cloudflareRedirects(stable) {
+function cloudflareRedirects(stable, versions, redirectRules) {
   return {
     name: "cloudflare-redirects",
     hooks: {
       "astro:build:done": async ({ dir, logger }) => {
-        const body = [
-          `/          /${stable}/introduction  301`,
-          `/latest    /${stable}/introduction  301`,
-          `/latest/   /${stable}/introduction  301`,
-          `/latest/*  /${stable}/:splat        301`,
-        ].join("\n");
+        const body = redirectLines(stable, versions, redirectRules).join("\n");
 
         await writeFile(new URL("_redirects", dir), `${body}\n`, "utf8");
         logger.info(`_redirects written, /latest -> /${stable}`);
@@ -162,8 +158,11 @@ export function nimbusConfig({ root, values, generated, tools }) {
   });
 }
 
-/** The nimbus options of every site: the second argument of the nimbus(...) call. */
-export const nimbusOptions = {
+/**
+ * The nimbus options of a site: the second argument of the nimbus(...) call. The parts of the extension of the site
+ * (src/lib/extend.mjs) come after the parts of the kit.
+ */
+export const nimbusOptions = ({ generated }) => ({
   // nimbus finds the icon sets in the package.json of the site; the kit owns
   // the dependency, so it names the set here.
   icons: { include: { ph: ["*"] } },
@@ -174,15 +173,22 @@ export const nimbusOptions = {
     "nimbus/internal-link": "error",
   },
   // Wrap wide tables so they scroll instead of overflowing the page (styled
-  // by `.nb-table-scroll` in src/styles/prose.css).
+  // by `.nb-table-scroll` in src/styles/prose.css). nimbus drops a component
+  // with no Markdown form from the Markdown copies of the pages; it renders
+  // the copies again when a revision changes.
   markdown: {
-    hastPlugins: [tableScroll()],
+    hastPlugins: [tableScroll(), ...(generated.extension.hastPlugins ?? [])],
+    componentMap: {
+      Since: { revision: "1", render: sinceMarkdown },
+      ...generated.extension.markdownComponents,
+    },
   },
-};
+});
 
 /** The Astro config of a site, with the nimbus integration that the site makes. */
 export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
   const stable = stableVersion(values);
+  const { redirectRules, redirects } = generated.extension;
   const codeTheme = JSON.parse(readFileSync(new URL("./src/styles/code-theme.json", root), "utf8"));
 
   return defineConfig({
@@ -192,11 +198,9 @@ export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
     trailingSlash: "never",
     // The primary collection holds no documentation: the root sends readers
     // to the stable version. The root of each version goes to its
-    // introduction (src/versions.generated.mjs).
-    redirects: {
-      "/": `/${stable}/introduction`,
-      ...generated.redirects,
-    },
+    // introduction (src/versions.generated.mjs). The redirects of the
+    // extension come with them.
+    redirects: pageRedirects(stable, generated.redirects, redirects),
     // Tailwind v4 via its Vite plugin.
     vite: {
       plugins: [tailwindcss()],
@@ -213,6 +217,6 @@ export function defineDocsSite({ root, values, generated }, nimbusIntegration) {
       prefetchAll: true,
       defaultStrategy: "hover",
     },
-    integrations: [kitIntegration(root, values), cloudflareRedirects(stable), buildStampFile(), nimbusIntegration],
+    integrations: [kitIntegration(root, values), cloudflareRedirects(stable, generated.versions, redirectRules), buildStampFile(), nimbusIntegration],
   });
 }

@@ -31,5 +31,5 @@ export interface DocsSiteSettings {
 }
 
 export function nimbusConfig(settings: DocsSiteSettings): any;
-export const nimbusOptions: any;
+export function nimbusOptions(settings: DocsSiteSettings): any;
 export function defineDocsSite(settings: DocsSiteSettings, nimbusIntegration: AstroIntegration): AstroUserConfig;
