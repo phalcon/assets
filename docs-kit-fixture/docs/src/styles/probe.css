@@ -1,0 +1,5 @@
+/* The style of the fixture component: the version pages load it after the styles of the kit. */
+.probe {
+	border-inline-start: 2px solid var(--nb-marker);
+	padding-inline-start: 0.75rem;
+}

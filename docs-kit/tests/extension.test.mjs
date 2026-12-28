@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { EXTENSION_EXPORTS, loadExtension } from "../scripts/extension.mjs";
+import { SiteError } from "../scripts/site.mjs";
+import { fixtureCopy } from "./support.mjs";
+
+const COMMAND = fileURLToPath(new URL("../bin/docs-kit.mjs", import.meta.url));
+
+/** A copy of the fixture site with this extension file, or with none. */
+function siteWith(name, extension) {
+  const site = fixtureCopy(`extension-${name}`);
+  const file = join(site, "src/lib/extend.mjs");
+  rmSync(file, { force: true });
+  if (extension !== undefined) {
+    writeFileSync(file, extension);
+  }
+
+  return site;
+}
+
+/** The error of a site with this extension file: a SiteError that names the file. */
+async function problemOf(name, extension) {
+  const site = siteWith(name, extension);
+  let message;
+  await assert.rejects(loadExtension(site), (error) => {
+    message = error.message;
+
+    return error instanceof SiteError;
+  });
+  assert.match(message, /^docs-kit: src\/lib\/extend\.mjs/);
+
+  return message;
+}
+
+test("a site with no extension file has no extension", async () => {
+  assert.equal(await loadExtension(siteWith("none")), null);
+});
+
+test("the extension is the module of the site", async () => {
+  const site = siteWith("module", 'export const styles = ["styles/tokens.css"];\n');
+
+  assert.deepEqual((await loadExtension(site)).styles, ["styles/tokens.css"]);
+});
+
+test("an export with an unknown name stops, and the message has the names that the kit reads", async () => {
+  const message = await problemOf("unknown", "export const component = {};\n");
+
+  assert.match(message, /"component"/);
+  assert.equal(EXTENSION_EXPORTS.length, 7);
+  for (const name of EXTENSION_EXPORTS) {
+    assert.ok(message.includes(name), name);
+  }
+});
+
+test("a component, a style or a script with no file stops, and the message has its path", async () => {
+  assert.match(await problemOf("no-component", 'export const components = { Probe: "components/None.astro" };\n'), /src\/components\/None\.astro/);
+  assert.match(await problemOf("no-style", 'export const styles = ["styles/none.css"];\n'), /src\/styles\/none\.css/);
+  assert.match(await problemOf("no-script", 'export const scripts = ["scripts/none.ts"];\n'), /src\/scripts\/none\.ts/);
+});
+
+test("a component name of the kit, or a name that MDX reads as an HTML tag, stops", async () => {
+  assert.match(await problemOf("kit-name", 'export const components = { Tabs: "lib/site.mjs" };\n'), /Tabs.*the kit has/);
+  assert.match(await problemOf("lower-name", 'export const components = { probe: "lib/site.mjs" };\n'), /probe.*uppercase/);
+});
+
+test("an extension file that does not load stops, and the message has the cause", async () => {
+  assert.match(await problemOf("broken", 'throw new Error("no such thing");\n'), /does not load: no such thing/);
+});
+
+test("docs-kit register prints the problem with no stack trace, and keeps the pages of the earlier run", () => {
+  const site = siteWith("command", "export const component = {};\n");
+  const page = join(site, "src/pages/1.0/earlier.astro");
+  mkdirSync(join(page, ".."), { recursive: true });
+  writeFileSync(page, "");
+  const result = spawnSync(process.execPath, [COMMAND, "register"], { cwd: site, encoding: "utf8" });
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /^docs-kit: src\/lib\/extend\.mjs/);
+  assert.doesNotMatch(result.stderr, /\n\s+at /);
+  assert.ok(existsSync(page));
+});

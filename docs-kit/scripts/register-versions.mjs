@@ -1,7 +1,8 @@
 /**
  * The generated files of a site: src/content.config.ts,
  * src/versions.generated.mjs, src/components.ts and the two routes of each
- * version (src/pages/<version>/), from the folders src/content/docs-<version>.
+ * version (src/pages/<version>/), from the folders src/content/docs-<version>
+ * and the extension of the site (scripts/extension.mjs).
  *
  *   docs-kit register
  *
@@ -87,9 +88,10 @@ export function contentConfig(versions) {
 
 /**
  * @param {string[]} versions - Newest first.
+ * @param {boolean} [extended] - True when the site has an extension.
  * @returns {string} The text of src/versions.generated.mjs.
  */
-export function registry(versions) {
+export function registry(versions, extended = false) {
   return [
     HEADER,
     ...versions.map((version) => `import ${sidebarName(version)} from "./sidebar/${version}.mjs";`),
@@ -106,6 +108,9 @@ export function registry(versions) {
     ...versions.map((version) => `  "/${version}": "/${version}/introduction",`),
     "};",
     "",
+    "/** The parts that only this site has (README of the kit, \"The extension of a site\"). */",
+    extended ? 'export * as extension from "./lib/extend.mjs";' : "export const extension = {};",
+    "",
   ].join("\n");
 }
 
@@ -118,19 +123,28 @@ export function route(template, version) {
   return template.replaceAll("__VERSION__", version);
 }
 
+/** The template with the lines in place of the line `placeholder`. With no line, the template has no empty line there. */
+const withLines = (template, placeholder, lines) => template.replace(`${placeholder}\n`, lines.map((line) => `${line}\n`).join(""));
+
 /**
  * @param {string} siteRoot - The folder of the site (docs/).
+ * @param {import("../config.mjs").SiteExtension | null} [extension] - The extension of the site (loadExtension).
  * @returns {Map<string, string>} The path of each generated file, relative to siteRoot, and its text.
  */
-export function register(siteRoot) {
+export function register(siteRoot, extension = null) {
+  const { components: own = {}, scripts = [], styles = [] } = extension ?? {};
   const versions = versionsOf(join(siteRoot, "src/content"));
-  const slug = readFileSync(join(TEMPLATES, "slug.astro.tpl"), "utf8");
-  const markdown = readFileSync(join(TEMPLATES, "index.md.ts.tpl"), "utf8");
-  const components = readFileSync(join(TEMPLATES, "components.ts.tpl"), "utf8");
+  const template = (name) => readFileSync(join(TEMPLATES, name), "utf8");
+  const markdown = template("index.md.ts.tpl");
+  const styled = withLines(template("slug.astro.tpl"), "__STYLES__", styles.map((file) => `import "../../${file}";`));
+  const slug = withLines(styled, "__SCRIPTS__", scripts.map((file) => `  <script>\n    import "../../${file}";\n  </script>`));
+  const imports = Object.entries(own).map(([name, file]) => `import ${name} from "./${file}";`);
+  const entries = [...COMPONENT_NAMES.map((name) => `  ${name}: kit.${name},`), ...Object.keys(own).map((name) => `  ${name},`)];
+  const components = withLines(withLines(template("components.ts.tpl"), "__SITE_IMPORTS__", imports), "__ENTRIES__", entries);
   const files = new Map([
     ["src/content.config.ts", contentConfig(versions)],
-    ["src/versions.generated.mjs", registry(versions)],
-    ["src/components.ts", components.replace("__ENTRIES__", COMPONENT_NAMES.map((name) => `  ${name}: kit.${name},`).join("\n"))],
+    ["src/versions.generated.mjs", registry(versions, extension !== null)],
+    ["src/components.ts", components],
   ]);
 
   for (const version of versions) {

@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { changelogPages } from "../scripts/changelog.mjs";
+import { loadExtension } from "../scripts/extension.mjs";
 import { register } from "../scripts/register-versions.mjs";
 import { ensureSite, loadSite, SiteError } from "../scripts/site.mjs";
 import { productName } from "../src/lib/versions.mjs";
@@ -63,9 +64,10 @@ function runTool(packageName, binName, args, siteRoot) {
 /** Writes the generated files. src/pages/ of a site has only generated files: it is written again from nothing. */
 async function registerSite(siteRoot) {
   ensureSite(siteRoot);
+  const files = register(siteRoot, await loadExtension(siteRoot));
   rmSync(join(siteRoot, "src/pages"), { recursive: true, force: true });
 
-  for (const [path, text] of register(siteRoot)) {
+  for (const [path, text] of files) {
     mkdirSync(dirname(join(siteRoot, path)), { recursive: true });
     writeFileSync(join(siteRoot, path), text, "utf8");
   }
