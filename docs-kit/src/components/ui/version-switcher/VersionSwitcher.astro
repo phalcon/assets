@@ -157,7 +157,7 @@ const labelId = `nb-version-picker-${Math.random().toString(36).slice(2, 9)}`;
 {entries.length >= 1 && variant === "header" && (
   <Popover data-slot="version-switcher" class={cn("hidden md:inline-block", className)}>
     <PopoverTrigger
-      class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-sm whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-accent transition-colors aria-[expanded=true]:bg-accent aria-[expanded=true]:text-foreground"
+      class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors aria-[expanded=true]:bg-accent aria-[expanded=true]:text-foreground"
       aria-label={`${activeLabel}, switch version`}
     >
       <Icon name="ph:git-branch" class="w-3.5 h-3.5" />

@@ -321,6 +321,14 @@ test("the version picker of the nav has the size and the weight of the links of 
 
   assert.ok(classes.includes("text-sm"), classes.join(" "));
   assert.deepEqual(classes.filter((name) => name.startsWith("text-[") || name === "font-medium"), []);
+  // A long tag ("6.0 · in development") must be able to wrap: with no wrap, the nav is higher than
+  // --nb-header-height at 768px, and wider than the window at 84rem.
+  assert.ok(!classes.includes("whitespace-nowrap"), "a long tag can wrap");
+});
+
+test("the key hint of the search button stays on one line", () => {
+  // nimbus writes "Ctrl K" as one text. In a narrow nav it wraps, and the nav is higher than --nb-header-height.
+  assert.match(read("src/components/ui/search/SearchTrigger.astro"), /<kbd [^>]*class="[^"]*\bwhitespace-nowrap\b/);
 });
 
 test("the search of the nav is a pill with the look of the blog search", () => {
