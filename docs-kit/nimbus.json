@@ -1,7 +1,11 @@
 {
   "$schema": "https://nimbus-docs.com/schema/nimbus.json",
   "version": "0.6.6",
+  "lastReviewedNimbusVersion": "0.21.1",
   "templatesTag": "templates-v0.6.6",
+  "templatesTagByFile": {
+    "src/components/ui/tabs/Tabs.astro": "templates-v0.10.0"
+  },
   "variant": "empty",
   "registry": "https://nimbus-docs.com/registry",
   "install": {
@@ -37,6 +41,5 @@
         "src/components/ui/version-switcher/index.ts"
       ]
     }
-  ],
-  "lastReviewedNimbusVersion": "0.20.2"
+  ]
 }

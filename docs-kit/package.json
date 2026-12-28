@@ -34,10 +34,10 @@
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
-    "@cloudflare/nimbus-docs": "0.20.2",
+    "@cloudflare/nimbus-docs": "0.21.1",
     "@iconify-json/ph": "^1.2.0",
     "@tailwindcss/vite": "^4.1.4",
-    "astro": "~7.5.0",
+    "astro": "~7.5.3",
     "clsx": "^2.1.1",
     "pagefind": "^1.5.2",
     "tailwind-merge": "^3.5.0",

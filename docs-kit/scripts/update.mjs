@@ -309,15 +309,32 @@ export function nimbusReview(report) {
   };
 }
 
-/** One line of a nimbus-docs outdated report: the starter files by status (most first), and the registry items. */
+/**
+ * One line of a nimbus-docs outdated report: the starter files behind upstream, by status (most first), and the
+ * registry components behind. A "clean" file is behind too: the kit did not edit it. A "local" file is not behind: only
+ * the kit changed it. A part that nimbus cannot read is "unavailable", not 0.
+ */
 export function outdatedSummary(report) {
-  const counts = new Map();
-  for (const item of report.starter ?? []) {
-    counts.set(item.status, (counts.get(item.status) ?? 0) + 1);
-  }
-  const starter = [...counts].sort((left, right) => right[1] - left[1]).map(([status, count]) => `${count} ${status}`);
+  const part = (scope, count, details) => {
+    if ((report.errors ?? []).some((error) => error.scope === scope || error.scope === "project")) {
+      return "unavailable";
+    }
 
-  return `starter: ${starter.length > 0 ? starter.join(", ") : "none"}; registry: ${(report.registry ?? []).length}`;
+    return count > 0 ? `${count} (${details.join(", ")})` : "0";
+  };
+
+  const starter = (report.starter ?? []).filter(({ status }) => status !== "local");
+  const counts = new Map();
+  for (const { status } of starter) {
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  const statuses = [...counts].sort((left, right) => right[1] - left[1]).map(([status, count]) => `${count} ${status}`);
+  const registry = (report.registry ?? []).filter(({ upstream }) => upstream === "behind").map(({ slug }) => slug);
+
+  return (
+    `starter files behind upstream: ${part("starter", starter.length, statuses)}; ` +
+    `registry components behind: ${part("registry", registry.length, registry)}`
+  );
 }
 
 /**

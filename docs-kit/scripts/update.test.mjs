@@ -105,6 +105,7 @@ const OUTDATED = {
     { file: "src/b.astro", status: "clean" },
     { file: "CLAUDE.md", status: "added" },
     { file: "src/c.astro", status: "hand-merge" },
+    { file: "src/d.ts", status: "local" },
   ],
   registry: [{ slug: "popover", upstream: "behind" }],
 };
@@ -247,8 +248,31 @@ test("the nimbus reports: the required reviews, and the outdated summary", () =>
     optional: ["search-unindexed-version", "starter-a11y-layout", "theme-switch-no-fade"],
   });
   assert.deepEqual(nimbusReview(MIGRATE_REQUIRED).required, ["new-config"]);
-  assert.equal(outdatedSummary(OUTDATED), "starter: 2 clean, 1 added, 1 hand-merge; registry: 1");
-  assert.equal(outdatedSummary({ starter: [], registry: [] }), "starter: none; registry: 0");
+  assert.equal(
+    outdatedSummary(OUTDATED),
+    "starter files behind upstream: 4 (2 clean, 1 added, 1 hand-merge); registry components behind: 1 (popover)",
+  );
+  assert.equal(
+    outdatedSummary({ starter: [{ file: "src/d.ts", status: "local" }], registry: [] }),
+    "starter files behind upstream: 0; registry components behind: 0",
+  );
+});
+
+test("the outdated summary: a part that nimbus cannot read is unavailable, not 0", () => {
+  const report = (...scopes) => ({ starter: [], registry: [], errors: scopes.map((scope) => ({ scope })) });
+
+  assert.equal(
+    outdatedSummary(report("starter")),
+    "starter files behind upstream: unavailable; registry components behind: 0",
+  );
+  assert.equal(
+    outdatedSummary({ ...report("registry"), registry: [{ slug: "popover", upstream: "unverified" }] }),
+    "starter files behind upstream: 0; registry components behind: unavailable",
+  );
+  assert.equal(
+    outdatedSummary(report("project")),
+    "starter files behind upstream: unavailable; registry components behind: unavailable",
+  );
 });
 
 test("a nimbus move with optional reviews only: migrate --yes, then the fixture", async () => {
@@ -270,7 +294,7 @@ test("a nimbus move with optional reviews only: migrate --yes, then the fixture"
     read(repo, "docs-kit/CHANGELOG.md"),
     /- `@cloudflare\/nimbus-docs` from `0\.20\.0` to `0\.20\.2`\. Optional reviews: search-unindexed-version, starter-a11y-layout, theme-switch-no-fade\.\n/,
   );
-  assert.match(printed, /starter: 2 clean, 1 added, 1 hand-merge; registry: 1/);
+  assert.match(printed, /starter files behind upstream: 4 \(2 clean, 1 added, 1 hand-merge\); registry components behind: 1 \(popover\)/);
   assert.match(printed, /docs-kit\/release <X\.Y\.Z\|major\|minor\|patch>/);
 });
 
