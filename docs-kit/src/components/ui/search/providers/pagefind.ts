@@ -1,5 +1,6 @@
+import { mergeSearchIndexes } from "@cloudflare/nimbus-docs/client";
 import type { SearchProvider, SearchResult } from "@cloudflare/nimbus-docs/types";
-import { config } from "virtual:nimbus/config";
+import { config, searchIndex } from "virtual:nimbus/config";
 import { slashlessHref } from "@/lib/slashless-href.mjs";
 
 interface PagefindSubResult {
@@ -24,53 +25,75 @@ interface PagefindFilters {
 
 interface PagefindApi {
   init(): Promise<void>;
+  options(options: { baseUrl?: string }): Promise<void>;
+  mergeIndex(indexPath: string, options?: { baseUrl?: string }): Promise<void>;
   search(query: string, options?: { filters?: PagefindFilters }): Promise<PagefindSearchResponse>;
+  /** Every filter in the loaded indexes, with a page count per value. */
+  filters(): Promise<Record<string, Record<string, number>>>;
 }
 
 let pagefind: PagefindApi | undefined;
+/** The versions the loaded indexes hold pages for. */
+let indexedVersions = new Set<string>();
 
 /**
- * Default Pagefind filters applied to every search.
- *
- * Versioning: when the site has a `versions.deprecated` list, the
- * layout emits `data-pagefind-filter="status:deprecated"` on every
- * deprecated-version page. Search defaults to excluding those results
- * (readers searching for "auth" want the current version's auth page,
- * not the deprecated one). Future UI work can expose a "include
- * deprecated" toggle; for now the default is current + non-deprecated.
- *
- * Versions are still searchable individually — readers on a v0 page
- * who explicitly search from there can opt the UI into a version-scoped
- * filter. The default exclusion is just for the top-level search.
- *
- * Computed at module-import time so we don't pay the config lookup on
- * every keystroke.
+ * Search leaves out deprecated versions when the site has any: the layouts
+ * mark a deprecated-version page with `data-pagefind-filter="status:deprecated"`.
  */
-const defaultFilters: PagefindFilters | undefined =
+const excludeDeprecated: PagefindFilters | undefined =
   config.versions && config.versions.deprecated && config.versions.deprecated.length > 0
     ? { status: { none: "deprecated" } }
     : undefined;
 
+/**
+ * The filters for a search from the current page, read on every search since
+ * this module outlives client-side navigation. A reader on a deprecated
+ * version's page searches that version: the layouts mark its version with
+ * `data-pagefind-filter="version:<v>"`. Anywhere else, deprecated versions are
+ * left out. A page marked deprecated without a version (a later part of an API
+ * home) falls back to that too, as does a version the build didn't index (an
+ * API that puts its version in the query indexes only its default version).
+ */
+function filtersForPage(): PagefindFilters | undefined {
+  const deprecated = document.querySelector('[data-pagefind-filter="status:deprecated"]');
+  const version = document
+    .querySelector('[data-pagefind-filter^="version:"]')
+    ?.getAttribute("data-pagefind-filter")
+    ?.slice("version:".length);
+  if (deprecated && version && indexedVersions.has(version)) return { version };
+  return excludeDeprecated;
+}
+
 export const provider: SearchProvider = {
   async init() {
     if (pagefind) return;
-    const baseUrl = new URL(import.meta.env.BASE_URL ?? "/", window.location.origin);
-    const pagefindUrl = new URL("pagefind/pagefind.js", baseUrl);
-    pagefind = (await import(/* @vite-ignore */ pagefindUrl.href)) as PagefindApi;
-    await pagefind.init();
+    // `searchIndex.bundle` is the site's bundle (`/pagefind/`, under the
+    // base when there is one); a site built in slices (`NIMBUS_BUILD_ONLY`)
+    // keeps each slice's bundle under its prefix, and `merge` names the other
+    // slices' bundles, so one search box still covers the site. Both are
+    // served URLs, base included.
+    const pagefindUrl = new URL(`${searchIndex.bundle}pagefind.js`, window.location.origin);
+    const loaded = (await import(/* @vite-ignore */ pagefindUrl.href)) as PagefindApi;
+    // Every index is built from the output root, so result URLs already carry
+    // their prefix and need only the base, which Pagefind adds to each one.
+    const baseUrl = `${(import.meta.env.BASE_URL ?? "/").replace(/\/+$/, "")}/`;
+    await loaded.options({ baseUrl });
+    await loaded.init();
+    // A slice that holds several collections writes one bundle; the other
+    // collections' URLs answer 404 and are skipped.
+    await mergeSearchIndexes(loaded, searchIndex.merge, { baseUrl });
+    indexedVersions = new Set(Object.keys((await loaded.filters().catch(() => undefined))?.version ?? {}));
+    pagefind = loaded;
   },
 
-  async search(query, opts?: { signal?: AbortSignal; filters?: Record<string, string> }) {
+  async search(query, opts?: { signal?: AbortSignal; filters?: Record<string, string>; allVersions?: boolean }) {
     if (!pagefind) await this.init?.();
     if (!pagefind) return [];
 
-    // Version scoping from the dialog merges with the site-wide defaults
-    // (the deprecated-version exclusion).
-    const filters = { ...(defaultFilters ?? {}), ...(opts?.filters ?? {}) };
-    const search = await pagefind.search(
-      query,
-      Object.keys(filters).length > 0 ? { filters } : undefined,
-    );
+    // The dialog gives the version of the page as a filter, or asks for all
+    // versions. The deprecated versions stay out of a search of all versions.
+    const filters = opts?.allVersions ? excludeDeprecated : (opts?.filters ?? filtersForPage());
+    const search = await pagefind.search(query, filters ? { filters } : undefined);
     const results = await Promise.all(search.results.slice(0, 10).map((result) => result.data()));
     // Pagefind indexes the built files, so its URLs are the directory form
     // (`/5.20/logger/`). The site links slashless (`trailingSlash: "never"`).

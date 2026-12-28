@@ -121,6 +121,19 @@ test("the brand and the corners of nimbus have the Phalcon values", () => {
   assert.doesNotMatch(globals, /--nb-m-|--nb-code-rail-width/);
 });
 
+test("the search starts in the version of the page, and the reader can search all versions", () => {
+  const dialog = read("src/components/ui/search/SearchDialog.astro");
+  const client = read("src/components/ui/search/search.client.ts");
+  const provider = read("src/components/ui/search/providers/pagefind.ts");
+
+  assert.match(dialog, /data-search-version=\{version\}/);
+  assert.match(dialog, /data-search-all-versions/);
+  assert.match(dialog, /<ShortcutsToggle/);
+  assert.match(client, /allVersions: true/);
+  assert.ok(provider.includes("const filters = opts?.allVersions ? excludeDeprecated : (opts?.filters ?? filtersForPage());"));
+  assert.match(provider, /slashlessHref\(/);
+});
+
 test("no source of the kit types a color", () => {
   // Colors come from the tokens of the site (phalcon/assets), so a palette change is made once. A color of
   // Tailwind's palette (bg-gray-500) counts too; its black and white follow the tokens (see the next test).
