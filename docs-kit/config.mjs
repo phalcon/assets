@@ -30,7 +30,7 @@ const ROUTES = [
   ["/[...slug]", "[...slug].astro"],
   ["/[...slug]/index.md", "[...slug]/index.md.ts"],
   ["/[...slug]/index.mdx", "[...slug]/index.mdx.ts"],
-  ["/[section]/llms.txt", "[section]/llms.txt.ts"],
+  ["/[...section]/llms.txt", "[...section]/llms.txt.ts"],
 ];
 
 /**

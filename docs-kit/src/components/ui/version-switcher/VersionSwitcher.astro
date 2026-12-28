@@ -1,12 +1,16 @@
 ---
-/** Picker for switching between docs versions. */
+/** Picker for switching between docs versions or API-family versions. */
 import Icon from "@cloudflare/nimbus-docs/components/Icon.astro";
 import {
+  getVersionSwitchUrl,
+  getApiVersions,
   getCurrentVersion,
   getVersionAlternates,
   getVersionLandingUrl,
   getVersions,
-} from "@cloudflare/nimbus-docs";
+  stripBase,
+  withBase,
+} from "@cloudflare/nimbus-docs/runtime";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../collapsible";
 import { cn } from "@/lib/cn";
@@ -16,38 +20,74 @@ import { stableVersion, versionTag } from "@/lib/versions.mjs";
 interface Props {
   collection?: string;
   entryId?: string;
+  /** API mode: the family, the current page's version + coordinate (from
+   *  `getApiStaticPaths`). Set to switch API versions instead of docs versions. */
+  apiCollection?: string;
+  apiVersion?: string | null;
+  coordinate?: string;
   variant?: "header" | "sidebar";
   class?: string;
 }
 
-const { collection, entryId, variant = "header", class: className } = Astro.props;
+const {
+  collection,
+  entryId,
+  apiCollection,
+  apiVersion,
+  coordinate,
+  variant = "header",
+  class: className,
+} = Astro.props;
 
-const versions = await getVersions();
-
-let entries: {
+interface Entry {
   version: string;
+  label: string;
   href: string;
   isCurrent: boolean;
   isActive: boolean;
-  isDeprecated: boolean;
+  isDeprecated?: boolean;
   tag?: string;
-}[] = [];
+}
+
+let entries: Entry[] = [];
 let activeLabel = "";
+const currentPath = stripBase(Astro.url.pathname, import.meta.env.BASE_URL);
 
-if (versions && versions.all.length >= 2) {
-  const currentPageVersion =
-    collection ? await getCurrentVersion(collection) : null;
-  const record =
-    collection && entryId
-      ? await getVersionAlternates(collection, entryId)
-      : null;
-
-  const alternateByVersion = new Map<string, string>();
-  if (record) {
-    alternateByVersion.set(record.self.version, record.self.url);
-    for (const alt of record.alternates) alternateByVersion.set(alt.version, alt.url);
+if (apiCollection) {
+  const apiVersions = (await getApiVersions(apiCollection)) ?? [];
+  const visible = apiVersions.filter((v) => !v.hidden);
+  if (visible.length >= 2) {
+    const defaultVersion = apiVersions.find((v) => v.isDefault)?.version ?? null;
+    const activeVersion = apiVersion ?? defaultVersion;
+    entries = await Promise.all(visible.map(async (v) => {
+      const isActive = v.version === activeVersion;
+      // The active entry stays on this page, keeping that version's
+      // `?version=` (other query params are dropped); others switch to the
+      // same operation in their version, or its landing.
+      const href = isActive
+        ? currentPath + new URL(v.url, "http://x").search
+        : coordinate && activeVersion
+          ? await getVersionSwitchUrl({ collection: apiCollection, sourceVersion: activeVersion, id: coordinate, targetVersion: v.version })
+          : v.url;
+      return { version: v.version, label: v.label, href, isCurrent: v.isDefault, isActive };
+    }));
+    activeLabel =
+      entries.find((e) => e.isActive)?.label ??
+      visible.find((v) => v.isDefault)?.label ??
+      "";
   }
+} else {
+  await buildDocsEntries();
+}
 
+async function buildDocsEntries() {
+const versions = await getVersions();
+
+// A page in a collection outside the docs versions (an API reference, a blog)
+// gets no docs picker: it has no version to switch.
+const currentPageVersion = collection ? await getCurrentVersion(collection) : null;
+if (versions && versions.all.length >= 2 && !(collection && currentPageVersion === null)) {
+  const record = collection && entryId ? await getVersionAlternates(collection, entryId) : null;
   const visible = versions.all.filter((v) => !versions.hidden.includes(v));
 
   // Fallback landing URL per version, used when the current page has no same-logical-page sibling.
@@ -77,14 +117,14 @@ if (versions && versions.all.length >= 2) {
       const isActive = v === currentPageVersion;
       const isDeprecated = versions.deprecated.includes(v);
       const tag = versionTag(v, values);
+      const samePage = record?.alternates.find((alternate) => alternate.version === v)?.url;
 
       let href: string;
-      const altHref = alternateByVersion.get(v);
       if (isActive) {
         // No-op nav: stay on this page.
-        href = Astro.url.pathname;
-      } else if (altHref) {
-        href = altHref;
+        href = currentPath;
+      } else if (samePage) {
+        href = samePage;
       } else if (isCurrent) {
         // Current version always lands at the site root. `/` is the
         // canonical "go to current" target — readers expect the home
@@ -96,35 +136,43 @@ if (versions && versions.all.length >= 2) {
         href = `/${v}`;
       }
 
-      return { version: v, href, isCurrent, isActive, isDeprecated, tag };
+      return { version: v, label: v, href, isCurrent, isActive, isDeprecated, tag };
     });
 
-  const activeEntry = entries.find((e) => e.isActive);
+  // The 404 page has no version: the label names the stable version, because
+  // the newest one can be a pre-release.
+  const activeEntry = entries.find((e) => e.isActive) ?? entries.find((e) => e.isCurrent);
   activeLabel = activeEntry
     ? activeEntry.version + (activeEntry.tag ? ` · ${activeEntry.tag}` : "")
     : (entries[0]?.version ?? "");
 }
+}
+
+entries = entries.map((entry) => ({
+  ...entry,
+  href: withBase(entry.href, import.meta.env.BASE_URL),
+}));
+
+const labelId = `nb-version-picker-${Math.random().toString(36).slice(2, 9)}`;
 ---
 
-{entries.length >= 1 && variant ==="header" && (
-  <Popover class={cn("hidden md:inline-block", className)}>
+{entries.length >= 1 && variant === "header" && (
+  <Popover data-slot="version-switcher" class={cn("hidden md:inline-block", className)}>
     <PopoverTrigger
       class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors aria-[expanded=true]:bg-accent aria-[expanded=true]:text-foreground"
-      aria-label={`Switch docs version (current: ${activeLabel})`}
+      aria-label={`${activeLabel}, switch version`}
     >
       <Icon name="ph:git-branch" class="w-3.5 h-3.5" />
       <span>{activeLabel}</span>
       <Icon name="ph:caret-down" class="w-3 h-3 opacity-60" />
     </PopoverTrigger>
     <PopoverContent placement="bottom-end" class="min-w-[12rem] p-1">
-      <ul class="flex flex-col list-none m-0 p-0" role="listbox" aria-label="Docs versions">
+      <ul class="flex flex-col list-none m-0 p-0" aria-label="Versions">
         {entries.map((entry) => (
           <li>
             <a
               href={entry.href}
-              role="option"
               aria-current={entry.isActive ? "page" : undefined}
-              aria-selected={entry.isActive}
               class:list={[
                 "flex items-center justify-between gap-3 px-3 py-2 rounded-md text-sm no-underline transition-colors",
                 entry.isActive
@@ -133,9 +181,9 @@ if (versions && versions.all.length >= 2) {
               ]}
             >
               <span class="flex items-center gap-2">
-                <span>{entry.version}</span>
+                <span>{entry.label}</span>
                 {entry.tag && (
-                  <span class="text-[0.6875rem] uppercase tracking-wide text-muted-foreground/70">
+                  <span class="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
                     {entry.tag}
                   </span>
                 )}
@@ -153,24 +201,24 @@ if (versions && versions.all.length >= 2) {
   </Popover>
 )}
 
-{entries.length >= 1 && variant ==="sidebar" && (
+{entries.length >= 1 && variant === "sidebar" && (
   <section
-    class={cn("md:hidden mb-4 pb-4 border-b border-border", className)}
-    aria-labelledby="version-picker-label"
+    class={cn("mb-4 pb-4 border-b border-border", className)}
+    aria-labelledby={labelId}
   >
     {/* Collapsed by default: 19 versions listed inline push the page
         navigation off the bottom of a phone viewport. */}
     <Collapsible data-nb-version-picker>
       {/* The heading wraps the button — the standard disclosure pattern, and
           it keeps the section's aria-labelledby target valid. */}
-      <h3 id="version-picker-label" class="m-0">
+      <h3 id={labelId} class="m-0">
         <CollapsibleTrigger
           class="flex items-center justify-between gap-3 px-2 py-2 rounded-md text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors"
-          aria-label={`Switch docs version (current: ${activeLabel})`}
+          aria-label={`${activeLabel}, switch version`}
         >
           <span class="flex items-center gap-2 min-w-0">
             <Icon name="ph:git-branch" class="w-3 h-3 shrink-0" />
-            <span class="text-[0.6875rem] uppercase tracking-wide font-semibold text-muted-foreground/80">
+            <span class="text-[0.6875rem] uppercase tracking-wide font-semibold text-muted-foreground">
               Version
             </span>
             <span class="font-medium text-foreground truncate">{activeLabel}</span>
@@ -185,16 +233,13 @@ if (versions && versions.all.length >= 2) {
       <CollapsibleContent data-nb-state="closed">
         <ul
           class="flex flex-col list-none m-0 p-0 mt-1 max-h-[50vh] overflow-y-auto overscroll-contain"
-          role="listbox"
-          aria-label="Docs versions"
+          aria-label="Versions"
         >
           {entries.map((entry) => (
             <li>
               <a
                 href={entry.href}
-                role="option"
                 aria-current={entry.isActive ? "page" : undefined}
-                aria-selected={entry.isActive}
                 class:list={[
                   "flex items-center justify-between gap-3 px-3 py-2 rounded-md text-sm no-underline transition-colors",
                   entry.isActive
@@ -203,9 +248,9 @@ if (versions && versions.all.length >= 2) {
                 ]}
               >
                 <span class="flex items-center gap-2">
-                  <span>{entry.version}</span>
+                  <span>{entry.label}</span>
                   {entry.tag && (
-                    <span class="text-[0.6875rem] uppercase tracking-wide text-muted-foreground/70">
+                    <span class="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
                       {entry.tag}
                     </span>
                   )}

@@ -109,6 +109,77 @@ test("globals.css takes the --nb- colors of each mode from the tokens", () => {
   assert.ok(block(globals, ":root").includes("--nb-font-mono: var(--ph-font-mono);"), "--nb-font-mono");
 });
 
+test("the brand and the corners of nimbus have the Phalcon values", () => {
+  for (const [selector, mode] of [[":root", "light"], ['[data-mode="dark"]', "dark"]]) {
+    const declarations = block(globals, selector);
+
+    assert.ok(declarations.includes(`--nb-brand: var(--ph-${mode}-accent);`), `${selector} --nb-brand`);
+    assert.ok(declarations.includes("--nb-brand-wash: var(--nb-primary-muted);"), `${selector} --nb-brand-wash`);
+  }
+  assert.ok(block(globals, ":root").includes("--nb-radius: 0.375rem;"), "--nb-radius");
+  // Only an API reference uses the method colors and the code rail.
+  assert.doesNotMatch(globals, /--nb-m-|--nb-code-rail-width/);
+});
+
+test("the current page of the sidebar has the text color on the tint of the brand", () => {
+  // nimbus writes it in the brand color. The Phalcon accent on its tint has a contrast of 2.9:1 in light mode.
+  const rule = /\[aria-current="page"\] \{([^}]*)\}/.exec(globals)?.[1] ?? "";
+
+  assert.match(rule, /background-color: var\(--nb-brand-wash\);/);
+  assert.match(rule, /\scolor: var\(--nb-foreground\);/);
+});
+
+test("the search starts in the version of the page, and the reader can search all versions", () => {
+  const dialog = read("src/components/ui/search/SearchDialog.astro");
+  const client = read("src/components/ui/search/search.client.ts");
+  const provider = read("src/components/ui/search/providers/pagefind.ts");
+
+  assert.match(dialog, /data-search-version=\{version\}/);
+  assert.match(dialog, /data-search-all-versions/);
+  assert.match(dialog, /<ShortcutsToggle/);
+  assert.match(client, /allVersions: true/);
+  assert.ok(provider.includes("const filters = opts?.allVersions ? excludeDeprecated : (opts?.filters ?? filtersForPage());"));
+  assert.match(provider, /slashlessHref\(/);
+});
+
+test("the drawer borrows the one sidebar tree, with the mechanism of nimbus", () => {
+  const layout = read("src/layouts/DocsLayout.astro");
+  const drawer = layout.slice(layout.indexOf("<dialog"), layout.indexOf("</dialog>"));
+
+  assert.doesNotMatch(layout, /data-nb-nav-slot|data-nb-nav-home|borrowNav|<Logo/);
+  assert.match(drawer, /data-nb-sidebar-drawer-slot/);
+  assert.match(drawer, /<VersionSwitcher collection=\{collection\} entryId=\{entryId\} variant="sidebar" \/>/);
+  assert.ok(drawer.indexOf("<SiteLinks />") > drawer.indexOf("data-nb-sidebar-drawer-slot"), "the links of the nav come last");
+  // The menu button shows below 84rem: an open drawer closes when the window becomes wider.
+  assert.match(layout, /DESKTOP_QUERY = "\(min-width: 84rem\)"/);
+});
+
+test("the drawer opens at the current page", () => {
+  // nimbus scrolls only the tree. Here the drawer scrolls as one, so the parent of the slot must scroll.
+  const layout = read("src/layouts/DocsLayout.astro");
+  const open = layout.slice(layout.indexOf("const openSidebar"), layout.indexOf("const closeNow"));
+
+  assert.match(open, /const scroller = drawerSlot\?\.parentElement;/);
+  assert.ok(open.indexOf("scroller.scrollTop +=") > open.indexOf("dialog.showModal()"), "the scroll comes after the drawer is visible");
+});
+
+test("the version and the status of a page are two search filters", () => {
+  // Pagefind reads one attribute as one filter: "version:0.9, status:deprecated" is the version "0.9, status:deprecated".
+  const layout = read("src/layouts/DocsLayout.astro");
+
+  assert.match(layout, /<span hidden data-pagefind-filter="status:deprecated"><\/span>/);
+  assert.doesNotMatch(layout, /\+= `, status:deprecated`/);
+});
+
+test("the icon of the theme button follows the page, not the dark nav", () => {
+  // The nav has data-mode="dark" in both modes, so the variant dark: always applies in it.
+  const button = read("src/components/ui/theme-toggle/ThemeToggle.astro");
+
+  assert.doesNotMatch(button, /\bdark:(block|hidden)/);
+  assert.match(button, /name="ph:sun" class="[^"]*hidden \[html\[data-mode=dark\]_&\]:block"/);
+  assert.match(button, /name="ph:moon" class="[^"]*\[html\[data-mode=dark\]_&\]:hidden"/);
+});
+
 test("no source of the kit types a color", () => {
   // Colors come from the tokens of the site (phalcon/assets), so a palette change is made once. A color of
   // Tailwind's palette (bg-gray-500) counts too; its black and white follow the tokens (see the next test).
@@ -254,6 +325,11 @@ test("no source of the kit loads a file from assets.phalcon.io in the browser", 
   assert.deepEqual(sources, []);
 });
 
+test("the robots file gives no Content-Signal", () => {
+  // The nimbus template permits AI training there (ai-train=yes). That is a decision of the owner.
+  assert.doesNotMatch(read("src/pages/robots.txt.ts"), /Content-Signal/);
+});
+
 test("the version picker of the nav has the size and the weight of the links of the nav", () => {
   // The links of common.css are 0.875rem (text-sm), with the normal weight.
   const picker = read("src/components/ui/version-switcher/VersionSwitcher.astro");
@@ -262,6 +338,21 @@ test("the version picker of the nav has the size and the weight of the links of 
 
   assert.ok(classes.includes("text-sm"), classes.join(" "));
   assert.deepEqual(classes.filter((name) => name.startsWith("text-[") || name === "font-medium"), []);
+  // A long tag ("6.0 · in development") must be able to wrap: with no wrap, the nav is higher than
+  // --nb-header-height at 768px, and wider than the window at 84rem.
+  assert.ok(!classes.includes("whitespace-nowrap"), "a long tag can wrap");
+});
+
+test("with no version (the 404 page), the version picker names the stable version, not the newest", () => {
+  // The newest version can be a pre-release: migrations 6.0 is in development, and 5.0 is the latest.
+  const picker = read("src/components/ui/version-switcher/VersionSwitcher.astro");
+
+  assert.match(picker, /entries\.find\(\(e\) => e\.isActive\) \?\? entries\.find\(\(e\) => e\.isCurrent\)/);
+});
+
+test("the key hint of the search button stays on one line", () => {
+  // nimbus writes "Ctrl K" as one text. In a narrow nav it wraps, and the nav is higher than --nb-header-height.
+  assert.match(read("src/components/ui/search/SearchTrigger.astro"), /<kbd [^>]*class="[^"]*\bwhitespace-nowrap\b/);
 });
 
 test("the search of the nav is a pill with the look of the blog search", () => {

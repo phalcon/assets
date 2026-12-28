@@ -32,7 +32,7 @@ export function versionTag(version, values) {
 /**
  * The versions that have a /<version>/llms.txt, in the order of `versions`:
  * each has a group of the kind "version" in `getIndexedTopLevel()` that is
- * not hidden ([section]/llms.txt.ts skips the hidden groups).
+ * not hidden ([...section]/llms.txt.ts skips the hidden groups).
  *
  * @param {string[]} versions - The published versions, newest first.
  * @param {{ slug: string, kind: string, hidden: boolean }[]} groups - The groups of getIndexedTopLevel().

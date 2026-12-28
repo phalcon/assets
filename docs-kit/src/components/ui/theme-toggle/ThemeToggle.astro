@@ -14,17 +14,21 @@ const { class: className, ...attrs } = Astro.props;
 ---
 
 <button
+  data-slot="theme-toggle"
+  type="button"
   data-nb-theme-toggle
   class={cn(
     "group flex items-center justify-center w-8 h-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors",
     className,
   )}
   {...attrs}
-  aria-label="Toggle dark mode"
-  data-nb-state="light"
+  aria-label="Dark mode"
+  aria-pressed="false"
 >
-  <Icon name="ph:sun" class="w-[1.125rem] h-[1.125rem] hidden group-data-[nb-state=dark]:block" />
-  <Icon name="ph:moon" class="w-[1.125rem] h-[1.125rem] group-data-[nb-state=dark]:hidden" />
+  {/* The icons follow `<html data-mode>`, which BaseLayout sets before first paint. The nav
+      has data-mode="dark" in both modes, so the variant `dark:` cannot be used here. */}
+  <Icon name="ph:sun" class="w-[1.125rem] h-[1.125rem] hidden [html[data-mode=dark]_&]:block" />
+  <Icon name="ph:moon" class="w-[1.125rem] h-[1.125rem] [html[data-mode=dark]_&]:hidden" />
 </button>
 
 <script>

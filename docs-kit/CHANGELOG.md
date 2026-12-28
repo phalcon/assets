@@ -2,6 +2,33 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [2.6.0](https://github.com/phalcon/assets/releases/tag/kit-v2.6.0) (2026-12-28)
+
+### Added
+
+- Keyboard shortcuts of nimbus: `/` goes to the filter of the sidebar, `[` and `]` go to the previous and the next page. A switch in the search dialog stops these single keys.
+- A click on an image of a page shows it large (the image zoom of nimbus).
+- The search of the site is a tool for an AI agent in the browser (`WebMCP.astro` of nimbus): a meta tag and a script on each page.
+- Each page has its source at `/<version>/<page>/index.mdx`. The `Source:` line of the Markdown copies had this address before, but the file did not exist.
+
+### Changed
+
+- `astro` from `~7.5.0` to `~7.5.3`.
+- `@cloudflare/nimbus-docs` from `0.20.2` to `0.21.1`.
+- The source files of the kit follow the nimbus template 0.10.0 (before: 0.6.6), and `popover` and `version-switcher` follow nimbus 0.21.1. The Phalcon colors, fonts and heading sizes, the shared nav and the footer stay. `robots.txt` has no `Content-Signal` line, which nimbus adds.
+- The look of the pages, from nimbus: the text is 16px (before: 15px), the current page of the sidebar has a tint of the accent color, the tables have smaller text and a plain header row, and scroll on a phone, a heading is nearer to a card, a table or a note below it, the previous and next links are one bar, and the commands of `PackageManagers` have the colors of the code blocks.
+- The sidebar shows from 48rem (before: 64rem), and its filter only when the sidebar has 12 links or more.
+- The links in the Markdown copies are absolute, and `/<version>/llms.txt` has the order of the sidebar.
+- The pnpm override `cross-spawn: ^7.1.1` is gone from `docs-kit/pnpm-workspace.yaml`, `docs-kit/starter/shared/pnpm-workspace.yaml` (`docs-kit sync` writes it into each site) and the fixture: nimbus-docs has cross-spawn 8.
+
+### Fixed
+
+- A search on a page of a deprecated version finds the pages of that version. Before, it found nothing. A search of all versions leaves the deprecated versions out.
+- The drawer closes when the window becomes wide enough for the full nav (84rem).
+- The drawer opens at the current page. Before, it opened at the top, and in a long sidebar the current page was out of view.
+- The version picker of the 404 page shows the stable version with its "latest" tag. Before, it showed the newest version, also when that version was a pre-release.
+- The `outdated` line of `docs-kit/update` counts only the files that are behind upstream, not the files that only the kit changed.
+
 ## [2.5.2](https://github.com/phalcon/assets/releases/tag/kit-v2.5.2) (2026-12-24)
 
 ### Fixed
