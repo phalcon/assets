@@ -80,6 +80,7 @@ test("the source scan of a site leaves out the content, the tokens file, the gen
     "src/components.ts",
     "src/content.config.ts",
     "src/pages/1.0/[...slug].astro",
+    "src/pages/5/[...slug].astro",
     "src/sidebar/1.0.mjs",
     "src/versions.generated.mjs",
   ];

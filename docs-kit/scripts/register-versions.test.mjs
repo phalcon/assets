@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { COMPONENT_NAMES } from "../src/component-names.mjs";
+import { workFolder } from "../tests/support.mjs";
 import { contentConfig, register, registry, route, sortVersions, versionsOf } from "./register-versions.mjs";
 
 const fixture = fileURLToPath(new URL("fixtures/register/", import.meta.url));
@@ -23,6 +25,17 @@ test("the versions are sorted newest first, by the numbers of the major and the 
 
 test("the versions are the docs-<version> folders; docs and partials are not versions", () => {
   assert.deepEqual(versionsOf(`${fixture}src/content`), ["6.0", "5.0"]);
+});
+
+test("a folder with only a major number is a version, and it sorts as <major>.0", () => {
+  assert.deepEqual(sortVersions(["3.4", "5", "4.2", "6", "5.1"]), ["6", "5.1", "5", "4.2", "3.4"]);
+
+  const content = workFolder("major-versions");
+  for (const name of ["docs", "docs-5", "docs-6", "docs-4.2", "docs-5.1.2", "docs-next", "partials"]) {
+    mkdirSync(join(content, name));
+  }
+
+  assert.deepEqual(versionsOf(content), ["6", "5", "4.2"]);
 });
 
 test("the content config has the empty primary collection, one collection for each version, and the partials", () => {

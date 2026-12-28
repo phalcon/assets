@@ -44,7 +44,7 @@ export const STABLE_VERSIONS = ["1.0"];
 export const PRERELEASES = { "2.0": "RC" };
 
 /** Versions that are no longer maintained. */
-export const DEPRECATED = ["0.9"];
+export const DEPRECATED = ["0.9", "0"];
 
 /** The changelog of the repository (paths from the repository root, newest first). */
 export const CHANGELOG = {

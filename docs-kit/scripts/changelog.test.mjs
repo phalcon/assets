@@ -152,6 +152,11 @@ test("folderOf gives Unreleased to the newest folder, and a release to the newes
   assert.equal(folderOf("5.10.0", ["5.9", "5.10"]), "5.10");
 });
 
+test("a folder with only a major number gets all the releases of the major", () => {
+  assert.equal(folderOf("5.25.1", ["6", "5", "4.2"]), "5");
+  assert.equal(folderOf("6.0.0 RC 4", ["6", "5", "4.2"]), "6");
+});
+
 test("changelogPage has the frontmatter, the link to the changelog file, the releases, and the link definitions at the end", () => {
   const page = changelogPage("6.0", releases(FORMAT, "CHANGELOG.md").slice(0, 2), SITE);
 
