@@ -254,6 +254,11 @@ test("no source of the kit loads a file from assets.phalcon.io in the browser", 
   assert.deepEqual(sources, []);
 });
 
+test("the robots file gives no Content-Signal", () => {
+  // The nimbus template permits AI training there (ai-train=yes). That is a decision of the owner.
+  assert.doesNotMatch(read("src/pages/robots.txt.ts"), /Content-Signal/);
+});
+
 test("the version picker of the nav has the size and the weight of the links of the nav", () => {
   // The links of common.css are 0.875rem (text-sm), with the normal weight.
   const picker = read("src/components/ui/version-switcher/VersionSwitcher.astro");
