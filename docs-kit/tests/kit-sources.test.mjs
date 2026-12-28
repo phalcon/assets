@@ -134,6 +134,35 @@ test("the search starts in the version of the page, and the reader can search al
   assert.match(provider, /slashlessHref\(/);
 });
 
+test("the drawer borrows the one sidebar tree, with the mechanism of nimbus", () => {
+  const layout = read("src/layouts/DocsLayout.astro");
+  const drawer = layout.slice(layout.indexOf("<dialog"), layout.indexOf("</dialog>"));
+
+  assert.doesNotMatch(layout, /data-nb-nav-slot|data-nb-nav-home|borrowNav|<Logo/);
+  assert.match(drawer, /data-nb-sidebar-drawer-slot/);
+  assert.match(drawer, /<VersionSwitcher collection=\{collection\} entryId=\{entryId\} variant="sidebar" \/>/);
+  assert.ok(drawer.indexOf("<SiteLinks />") > drawer.indexOf("data-nb-sidebar-drawer-slot"), "the links of the nav come last");
+  // The menu button shows below 84rem: an open drawer closes when the window becomes wider.
+  assert.match(layout, /DESKTOP_QUERY = "\(min-width: 84rem\)"/);
+});
+
+test("the version and the status of a page are two search filters", () => {
+  // Pagefind reads one attribute as one filter: "version:0.9, status:deprecated" is the version "0.9, status:deprecated".
+  const layout = read("src/layouts/DocsLayout.astro");
+
+  assert.match(layout, /<span hidden data-pagefind-filter="status:deprecated"><\/span>/);
+  assert.doesNotMatch(layout, /\+= `, status:deprecated`/);
+});
+
+test("the icon of the theme button follows the page, not the dark nav", () => {
+  // The nav has data-mode="dark" in both modes, so the variant dark: always applies in it.
+  const button = read("src/components/ui/theme-toggle/ThemeToggle.astro");
+
+  assert.doesNotMatch(button, /\bdark:(block|hidden)/);
+  assert.match(button, /name="ph:sun" class="[^"]*hidden \[html\[data-mode=dark\]_&\]:block"/);
+  assert.match(button, /name="ph:moon" class="[^"]*\[html\[data-mode=dark\]_&\]:hidden"/);
+});
+
 test("no source of the kit types a color", () => {
   // Colors come from the tokens of the site (phalcon/assets), so a palette change is made once. A color of
   // Tailwind's palette (bg-gray-500) counts too; its black and white follow the tokens (see the next test).

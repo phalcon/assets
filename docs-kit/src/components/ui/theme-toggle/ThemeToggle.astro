@@ -25,9 +25,10 @@ const { class: className, ...attrs } = Astro.props;
   aria-label="Dark mode"
   aria-pressed="false"
 >
-  {/* The icons follow `<html data-mode>`, which BaseLayout sets before first paint. */}
-  <Icon name="ph:sun" class="w-[1.125rem] h-[1.125rem] hidden dark:block" />
-  <Icon name="ph:moon" class="w-[1.125rem] h-[1.125rem] dark:hidden" />
+  {/* The icons follow `<html data-mode>`, which BaseLayout sets before first paint. The nav
+      has data-mode="dark" in both modes, so the variant `dark:` cannot be used here. */}
+  <Icon name="ph:sun" class="w-[1.125rem] h-[1.125rem] hidden [html[data-mode=dark]_&]:block" />
+  <Icon name="ph:moon" class="w-[1.125rem] h-[1.125rem] [html[data-mode=dark]_&]:hidden" />
 </button>
 
 <script>
