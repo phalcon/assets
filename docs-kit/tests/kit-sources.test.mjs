@@ -109,6 +109,18 @@ test("globals.css takes the --nb- colors of each mode from the tokens", () => {
   assert.ok(block(globals, ":root").includes("--nb-font-mono: var(--ph-font-mono);"), "--nb-font-mono");
 });
 
+test("the brand and the corners of nimbus have the Phalcon values", () => {
+  for (const [selector, mode] of [[":root", "light"], ['[data-mode="dark"]', "dark"]]) {
+    const declarations = block(globals, selector);
+
+    assert.ok(declarations.includes(`--nb-brand: var(--ph-${mode}-accent);`), `${selector} --nb-brand`);
+    assert.ok(declarations.includes("--nb-brand-wash: var(--nb-primary-muted);"), `${selector} --nb-brand-wash`);
+  }
+  assert.ok(block(globals, ":root").includes("--nb-radius: 0.375rem;"), "--nb-radius");
+  // Only an API reference uses the method colors and the code rail.
+  assert.doesNotMatch(globals, /--nb-m-|--nb-code-rail-width/);
+});
+
 test("no source of the kit types a color", () => {
   // Colors come from the tokens of the site (phalcon/assets), so a palette change is made once. A color of
   // Tailwind's palette (bg-gray-500) counts too; its black and white follow the tokens (see the next test).
