@@ -4,7 +4,7 @@
 import DocsLayout from "@phalcon/docs-kit/layouts/DocsLayout.astro";
 import {
   getCollectionStaticPaths,
-  getCollectionPageProps,
+  getCollectionPage,
   getIndexedEntries,
   getPrevNext,
   getBreadcrumbs,
@@ -12,7 +12,8 @@ import {
   getLastUpdated,
   getRouteFlags,
   getTOC,
-} from "@cloudflare/nimbus-docs";
+  stripBase,
+} from "@cloudflare/nimbus-docs/runtime";
 import { components } from "@phalcon/docs-kit/components";
 import { versionBanner } from "@phalcon/docs-kit/lib/versions.mjs";
 import * as values from "../../lib/site.mjs";
@@ -24,9 +25,11 @@ const VERSION = "__VERSION__";
 export const prerender = true;
 export const getStaticPaths = getCollectionStaticPaths("docs-__VERSION__");
 
-const { entry, Content, headings } = await getCollectionPageProps<"docs-__VERSION__">(Astro);
+const page = await getCollectionPage(Astro, "docs-__VERSION__");
+if (page instanceof Response) return page;
+const { entry, Content, headings, markdownUrl } = page;
 
-const currentSlug = Astro.url.pathname.replace(/\/$/, "") || "/";
+const currentSlug = stripBase(Astro.url.pathname, import.meta.env.BASE_URL).replace(/\/$/, "") || "/";
 const { sidebar: sidebarOn, tableOfContents: tocOn } = await getRouteFlags(entry);
 
 // The rail is this version's own navigation, built from the pages the
@@ -44,8 +47,6 @@ const editUrl = await getEditUrl(entry);
 const lastUpdated = entry.data.lastUpdated ?? await getLastUpdated(entry);
 const tocConfig = entry.data.tableOfContents;
 const toc = tocOn && tocConfig !== false ? getTOC(headings, tocConfig) : false;
-const markdownPath = `/${VERSION}/${entry.id}/index.md`;
-const markdownUrl = Astro.site ? new URL(markdownPath, Astro.site).href : markdownPath;
 const socialImage = entry.data.socialImage ?? `/og/${entry.id}.png`;
 // A page of a non-stable version carries the version banner unless the
 // page sets its own (STABLE_VERSIONS and PRERELEASES in src/lib/site.mjs).

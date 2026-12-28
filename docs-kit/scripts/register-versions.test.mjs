@@ -86,6 +86,17 @@ test("the version route imports the kit by its package name", () => {
   }
 });
 
+test("the version routes use the page and the Markdown functions of nimbus", () => {
+  const files = register(fixture);
+  const markdown = files.get("src/pages/5.0/[...slug]/index.md.ts");
+  const page = files.get("src/pages/5.0/[...slug].astro");
+
+  assert.match(markdown, /= markdownRoute\(\);/);
+  assert.doesNotMatch(markdown, /renderEntryAsMarkdown/);
+  assert.ok(page.includes('getCollectionPage(Astro, "docs-5.0")'), "the page of the collection");
+  assert.ok(page.includes("if (page instanceof Response) return page;"), "a request with no page gives the response");
+});
+
 test("register writes the MDX component list", () => {
   const text = register(fixture).get("src/components.ts");
 

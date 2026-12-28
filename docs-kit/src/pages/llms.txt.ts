@@ -1,5 +1,5 @@
 // Root /llms.txt: the index for AI agents. It has one link for each version
-// to the index of that version (/<version>/llms.txt, [section]/llms.txt.ts).
+// to the index of that version (/<version>/llms.txt, [...section]/llms.txt.ts).
 // nimbus copies this file to /index.md, because the site has no root page.
 //
 // It lists only the version collections, on purpose: the primary `docs`
@@ -7,7 +7,7 @@
 // that is not a version gets its own /<slug>/llms.txt, but it needs its own
 // line here too. There is no /llms-full.txt, on purpose: the index of each
 // version and the Markdown copy of each page replace it.
-import { getIndexedTopLevel } from "@cloudflare/nimbus-docs";
+import { getIndexedTopLevel } from "@cloudflare/nimbus-docs/runtime";
 import { config } from "virtual:nimbus/config";
 import * as values from "@site/lib/site.mjs";
 import { indexedVersions, llmsVersions } from "../lib/versions.mjs";
