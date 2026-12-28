@@ -12,8 +12,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { sinceProblems } from "../src/lib/since.mjs";
 import { siteImages } from "../src/lib/site-nav.mjs";
+import { slashlessHref } from "../src/lib/slashless-href.mjs";
 import { productName } from "../src/lib/versions.mjs";
 import { changelogPages, formatProblems, releases } from "./changelog.mjs";
+import { versionsWithChangelog } from "./changelog-site.mjs";
 import { imageCopyProblems } from "./images.mjs";
 import { loadSite } from "./site.mjs";
 import { syncFiles } from "./sync.mjs";
@@ -173,12 +175,22 @@ function lastLink(items) {
   return item && "items" in item ? lastLink(item.items) : item;
 }
 
+/** True when the sidebar has this link, at any place, with or without an end slash. */
+const hasLink = (items, link) => items.some((item) => ("items" in item ? hasLink(item.items, link) : slashlessHref(item.link ?? "") === link));
+
 /**
  * Each version ends its sidebar with its changelog page, each changelog file has the format (`formatProblems`), and
- * each release of the changelog files is on one page.
+ * each release of the changelog files is on one page. For the files of other repositories (a list), each version with
+ * a page has a link to it at any place, and the format is not checked: this repository cannot correct them.
  */
 function changelogProblems(siteRoot, site) {
   const { CHANGELOG } = site.values;
+  if (Array.isArray(CHANGELOG)) {
+    return versionsWithChangelog(CHANGELOG, site.versions)
+      .filter((version) => !hasLink(site.sidebars[version] ?? [], `/${version}/changelog`))
+      .map((version) => `${version}: the sidebar has no link to the changelog page (/${version}/changelog)`);
+  }
+
   const sidebarProblems = site.versions
     .filter((version) => lastLink(site.sidebars[version] ?? [])?.link !== `/${version}/changelog`)
     .map((version) => `${version}: the last link of the sidebar is not the changelog page (/${version}/changelog)`);

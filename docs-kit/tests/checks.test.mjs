@@ -205,3 +205,30 @@ test("a marker that the folder cannot have is a markers problem", async () => {
 
   assert.deepEqual(await problemsOf(site, "markers"), ['docs-1.0/introduction.mdx: <Since v="1.1" /> is newer than the folder 1.0']);
 });
+
+/** A registered site whose CHANGELOG is a list with a file for major 1, and whose sidebar of 1.0 has these items. */
+function remoteChangelogSite(name, items) {
+  const site = registeredSite(name);
+  const values = join(site, "src/lib/site.mjs");
+  const list = '[{ major: "1", repository: "https://github.com/phalcon/one", branch: "master", file: "CHANGELOG-1.md" }]';
+  writeFileSync(values, readFileSync(values, "utf8").replace(/export const CHANGELOG = \{[^}]*\};/, `export const CHANGELOG = ${list};`));
+  writeFileSync(join(site, "src/sidebar/1.0.mjs"), `export default ${JSON.stringify(items)};\n`);
+  writeFileSync(join(site, "src/sidebar/2.0.mjs"), "export default [];\n");
+
+  return site;
+}
+
+test("with the changelog of another repository, the link to the page can be at any place of the sidebar", async () => {
+  const site = remoteChangelogSite("checks-remote-changelog", [
+    { label: "Home", items: [{ label: "Changelog", link: "/1.0/changelog/" }] },
+    { label: "Introduction", link: "/1.0/introduction" },
+  ]);
+
+  assert.deepEqual(await problemsOf(site, "changelog"), []);
+});
+
+test("with the changelog of another repository, a version with a page and no link to it is a problem", async () => {
+  const site = remoteChangelogSite("checks-remote-changelog-link", [{ label: "Introduction", link: "/1.0/introduction" }]);
+
+  assert.deepEqual(await problemsOf(site, "changelog"), ["1.0: the sidebar has no link to the changelog page (/1.0/changelog)"]);
+});

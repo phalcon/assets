@@ -18,11 +18,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { changelogPages } from "../scripts/changelog.mjs";
+import { writeChangelog } from "../scripts/changelog-site.mjs";
 import { loadExtension } from "../scripts/extension.mjs";
 import { register } from "../scripts/register-versions.mjs";
 import { ensureSite, loadSite, SiteError } from "../scripts/site.mjs";
-import { productName } from "../src/lib/versions.mjs";
 
 const KIT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT_PROGRAMS = join(KIT_ROOT, "node_modules", ".bin");
@@ -75,19 +74,6 @@ async function registerSite(siteRoot) {
   return 0;
 }
 
-/** Writes the changelog page of each version, from the files of the repository (the parent of the site). */
-async function changelogSite(siteRoot) {
-  const site = await loadSite(siteRoot);
-  const { CHANGELOG } = site.values;
-  const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
-
-  for (const [version, page] of changelogPages(sources, site.versions, { ...CHANGELOG, name: productName(site.values) })) {
-    writeFileSync(join(siteRoot, `src/content/docs-${version}/changelog.md`), page, "utf8");
-  }
-
-  return 0;
-}
-
 const COMMANDS = {
   astro: {
     help: "astro <args>      Astro of the kit (build, dev, check, preview)",
@@ -109,7 +95,10 @@ const COMMANDS = {
   },
   changelog: {
     help: "changelog         write the changelog page of each version",
-    run: (siteRoot) => changelogSite(siteRoot),
+    run: async (siteRoot) => {
+      await writeChangelog(siteRoot);
+      return 0;
+    },
   },
   "new-version": {
     help: "new-version <from> <to>   copy the pages and the sidebar of a version",
