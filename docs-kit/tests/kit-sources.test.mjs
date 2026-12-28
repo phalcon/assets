@@ -154,6 +154,15 @@ test("the drawer borrows the one sidebar tree, with the mechanism of nimbus", ()
   assert.match(layout, /DESKTOP_QUERY = "\(min-width: 84rem\)"/);
 });
 
+test("the drawer opens at the current page", () => {
+  // nimbus scrolls only the tree. Here the drawer scrolls as one, so the parent of the slot must scroll.
+  const layout = read("src/layouts/DocsLayout.astro");
+  const open = layout.slice(layout.indexOf("const openSidebar"), layout.indexOf("const closeNow"));
+
+  assert.match(open, /const scroller = drawerSlot\?\.parentElement;/);
+  assert.ok(open.indexOf("scroller.scrollTop +=") > open.indexOf("dialog.showModal()"), "the scroll comes after the drawer is visible");
+});
+
 test("the version and the status of a page are two search filters", () => {
   // Pagefind reads one attribute as one filter: "version:0.9, status:deprecated" is the version "0.9, status:deprecated".
   const layout = read("src/layouts/DocsLayout.astro");
@@ -332,6 +341,13 @@ test("the version picker of the nav has the size and the weight of the links of 
   // A long tag ("6.0 · in development") must be able to wrap: with no wrap, the nav is higher than
   // --nb-header-height at 768px, and wider than the window at 84rem.
   assert.ok(!classes.includes("whitespace-nowrap"), "a long tag can wrap");
+});
+
+test("with no version (the 404 page), the version picker names the stable version, not the newest", () => {
+  // The newest version can be a pre-release: migrations 6.0 is in development, and 5.0 is the latest.
+  const picker = read("src/components/ui/version-switcher/VersionSwitcher.astro");
+
+  assert.match(picker, /entries\.find\(\(e\) => e\.isActive\) \?\? entries\.find\(\(e\) => e\.isCurrent\)/);
 });
 
 test("the key hint of the search button stays on one line", () => {

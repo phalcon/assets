@@ -25,6 +25,8 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 - A search on a page of a deprecated version finds the pages of that version. Before, it found nothing. A search of all versions leaves the deprecated versions out.
 - The drawer closes when the window becomes wide enough for the full nav (84rem).
+- The drawer opens at the current page. Before, it opened at the top, and in a long sidebar the current page was out of view.
+- The version picker of the 404 page shows the stable version with its "latest" tag. Before, it showed the newest version, also when that version was a pre-release.
 - The `outdated` line of `docs-kit/update` counts only the files that are behind upstream, not the files that only the kit changed.
 
 ## [2.5.2](https://github.com/phalcon/assets/releases/tag/kit-v2.5.2) (2026-12-24)

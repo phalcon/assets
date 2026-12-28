@@ -385,6 +385,16 @@ const showToc = headings !== false && (hasToc || headings.length > 0);
 
         moveTreeToDrawer();
         dialog.showModal();
+        // nimbus scrolls only the tree to the current page. This drawer scrolls as one.
+        const scroller = drawerSlot?.parentElement;
+        const current = tree?.querySelector<HTMLElement>("[aria-current='page']");
+        if (scroller && current?.checkVisibility()) {
+          const sr = scroller.getBoundingClientRect();
+          const cr = current.getBoundingClientRect();
+          if (cr.top < sr.top || cr.bottom > sr.bottom) {
+            scroller.scrollTop += cr.top - sr.top - sr.height / 2 + cr.height / 2;
+          }
+        }
         dialog.dataset.state = "closed";
         lockScroll();
         trigger.setAttribute("aria-expanded", "true");

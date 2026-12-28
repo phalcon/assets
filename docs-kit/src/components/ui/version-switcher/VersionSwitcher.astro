@@ -139,7 +139,9 @@ if (versions && versions.all.length >= 2 && !(collection && currentPageVersion =
       return { version: v, label: v, href, isCurrent, isActive, isDeprecated, tag };
     });
 
-  const activeEntry = entries.find((e) => e.isActive);
+  // The 404 page has no version: the label names the stable version, because
+  // the newest one can be a pre-release.
+  const activeEntry = entries.find((e) => e.isActive) ?? entries.find((e) => e.isCurrent);
   activeLabel = activeEntry
     ? activeEntry.version + (activeEntry.tag ? ` · ${activeEntry.tag}` : "")
     : (entries[0]?.version ?? "");
