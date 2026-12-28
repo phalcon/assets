@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { siteImages, siteMark } from "./site-nav.mjs";
+import { navTitle, siteImages, siteMark } from "./site-nav.mjs";
+
+test("the name in the nav is SITE_NAV_TITLE, or the title of the site", () => {
+  assert.equal(navTitle({ SITE_TITLE: "Phalcon Crest" }), "Phalcon Crest");
+  assert.equal(navTitle({ SITE_TITLE: "Phalcon Crest", SITE_NAV_TITLE: "" }), "Phalcon Crest");
+  assert.equal(navTitle({ SITE_TITLE: "Phalcon Documentation", SITE_NAV_TITLE: "Phalcon Docs" }), "Phalcon Docs");
+});
 
 test("the mark of a site is the copy of the mark of its package in the site", () => {
   // docs-kit tokens copies the mark into public/ of the site: the browser does not load it from assets.phalcon.io.

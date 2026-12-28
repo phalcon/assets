@@ -286,12 +286,12 @@ test("the docs have no burger: below 84rem the drawer of the docs navigation has
 });
 
 test("the nav has the name of the site in the name style of common.css", () => {
-  // "Phalcon Blog", "Phalcon License", "Phalcon Crest" (SITE_TITLE of the site): one line, so that the nav keeps its
-  // height.
+  // "Phalcon Blog", "Phalcon License", "Phalcon Crest" (navTitle: SITE_NAV_TITLE or SITE_TITLE of the site): one line,
+  // so that the nav keeps its height.
   const nav = read("src/components/Header.astro");
 
   assert.match(nav, /\nimport \* as values from "@site\/lib\/site\.mjs";\n/);
-  assert.match(nav, /<span class="ph-nav__name">\{values\.SITE_TITLE\}<\/span>/);
+  assert.match(nav, /<span class="ph-nav__name">\{navTitle\(values\)\}<\/span>/);
   assert.doesNotMatch(nav, /Phalcon Docs/);
   assert.doesNotMatch(nav, /font-mono/);
   assert.match(block(globals, ".ph-nav__name"), /white-space: nowrap;/);
@@ -304,7 +304,7 @@ test("the nav shows the mark of the package after the name of the site", () => {
   const nav = read("src/components/Header.astro");
 
   assert.match(nav, /\nconst mark = siteMark\(values\);\n/);
-  assert.match(nav, /<span class="ph-nav__name">\{values\.SITE_TITLE\}<\/span>\s*\{mark && <img src=\{mark\} alt="" width="35" height="20" class="max-sm:hidden" \/>\}\s*<\/a>/);
+  assert.match(nav, /<span class="ph-nav__name">\{navTitle\(values\)\}<\/span>\s*\{mark && <img src=\{mark\} alt="" width="35" height="20" class="max-sm:hidden" \/>\}\s*<\/a>/);
 });
 
 test("the nav and the footer show the copy of the falcon in the site", () => {

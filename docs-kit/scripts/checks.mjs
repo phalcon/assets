@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { siteImages } from "../src/lib/site-nav.mjs";
+import { productName } from "../src/lib/versions.mjs";
 import { changelogPages, formatProblems, releases } from "./changelog.mjs";
 import { imageCopyProblems } from "./images.mjs";
 import { loadSite } from "./site.mjs";
@@ -176,7 +177,7 @@ function lastLink(items) {
  * each release of the changelog files is on one page.
  */
 function changelogProblems(siteRoot, site) {
-  const { CHANGELOG, SITE_TITLE } = site.values;
+  const { CHANGELOG } = site.values;
   const sidebarProblems = site.versions
     .filter((version) => lastLink(site.sidebars[version] ?? [])?.link !== `/${version}/changelog`)
     .map((version) => `${version}: the last link of the sidebar is not the changelog page (/${version}/changelog)`);
@@ -188,7 +189,7 @@ function changelogProblems(siteRoot, site) {
   const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
   const formatted = sources.flatMap(({ file, text }) => formatProblems(text, file, CHANGELOG));
   const total = sources.reduce((count, source) => count + releases(source.text, source.file).length, 0);
-  const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE });
+  const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: productName(site.values) });
   const shown = [...pages.values()].reduce((count, page) => count + [...page.matchAll(/^## /gm)].length, 0);
   const counted = shown === total ? [] : [`the changelog pages show ${shown} of the ${total} releases of the changelog files`];
 

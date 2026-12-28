@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { changelogPages } from "../scripts/changelog.mjs";
 import { register } from "../scripts/register-versions.mjs";
 import { ensureSite, loadSite, SiteError } from "../scripts/site.mjs";
+import { productName } from "../src/lib/versions.mjs";
 
 const KIT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT_PROGRAMS = join(KIT_ROOT, "node_modules", ".bin");
@@ -75,10 +76,10 @@ async function registerSite(siteRoot) {
 /** Writes the changelog page of each version, from the files of the repository (the parent of the site). */
 async function changelogSite(siteRoot) {
   const site = await loadSite(siteRoot);
-  const { CHANGELOG, SITE_TITLE } = site.values;
+  const { CHANGELOG } = site.values;
   const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
 
-  for (const [version, page] of changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE })) {
+  for (const [version, page] of changelogPages(sources, site.versions, { ...CHANGELOG, name: productName(site.values) })) {
     writeFileSync(join(siteRoot, `src/content/docs-${version}/changelog.md`), page, "utf8");
   }
 
