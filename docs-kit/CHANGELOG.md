@@ -2,6 +2,21 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [Unreleased]
+
+### Added
+
+- A version folder can have only a major number: `src/content/docs-6` covers all the minors of 6, at `/6/`.
+- The version markers `<Since v="6.1" />` (`6.1+`) and `<Since v="6.1" type="changed" />` (`Changed in 6.1`), for a text that needs a minor. The check `markers` of `docs-kit test` finds a marker that the folder cannot have. Their color is the new token `--ph-light-marker` and `--ph-dark-marker`.
+- An optional file `src/lib/extend.mjs` for the parts that only one site has: components, styles, scripts, Markdown transforms, the Markdown forms of components, and redirects. A site with no such file does not change. The README section "The extension of a site" has the exports.
+- `CHANGELOG` of `src/lib/site.mjs` can be a list of files of other repositories on GitHub, one for each major.
+- Two optional values of `src/lib/site.mjs`: `SITE_NAV_TITLE`, a shorter name for the nav, and `PRODUCT_NAME`, the name of the software for the version banners, the changelog pages and the version markers.
+
+### Changed
+
+- `starter/shared/astro.config.ts` calls `nimbusOptions(settings)`: before, `nimbusOptions` was an object. `docs-kit sync` writes the file into each site.
+- Each site needs one run of `pnpm exec docs-kit tokens` in `docs/`, for the tokens `--ph-light-marker` and `--ph-dark-marker`. The docs workflow gets them before each build, so a deploy also works without it.
+
 ## [2.6.0](https://github.com/phalcon/assets/releases/tag/kit-v2.6.0) (2026-12-28)
 
 ### Added

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { EXTENSION_EXPORTS } from "../scripts/extension.mjs";
 import { COMPONENT_NAMES } from "../src/component-names.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -270,4 +271,18 @@ test("the README names the render test of the social cards", () => {
   assert.ok(section(kit, "**Local commands.**").includes("docs-kit/tests/cards.render.mjs"), "the local command");
   assert.ok(section(kit, "**CI.**").includes("render test"), "the kit job");
   assert.ok(section(kit, "**CI.**").includes("check-og"), "the cards of the sites job");
+});
+
+test("the README names each optional name of a site and each export of the extension file", () => {
+  const guide = read("../README.md");
+  const values = section(guide, "## The values: `src/lib/site.mjs`");
+  const extension = section(guide, "## The extension of a site");
+
+  for (const name of ["SITE_NAV_TITLE", "PRODUCT_NAME"]) {
+    assert.ok(values.includes(`| \`${name}\` | Optional.`), name);
+  }
+  assert.ok(section(guide, "## The files of a site").includes("lib/extend.mjs"), "the file tree");
+  for (const name of EXTENSION_EXPORTS) {
+    assert.ok(extension.includes(`| \`${name}\` |`), name);
+  }
 });
