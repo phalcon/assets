@@ -73,6 +73,14 @@ test("a route is the template with the version in it", () => {
   assert.doesNotMatch(text, /__VERSION__/);
 });
 
+test("a route makes the breadcrumbs of its version", () => {
+  const text = route(slugTemplate, "5.0");
+
+  assert.match(text, /const breadcrumbs = versionBreadcrumbs\(await getBreadcrumbs\(.+\), VERSION, \[\.\.\.indexed, current\]\);/);
+  // The dev server shows a draft, but the index does not have it: the page gives its own title.
+  assert.match(text, /const current = \{ entry, title: entry\.data\.title, url: currentSlug \};/);
+});
+
 test("register gives the config, the registry, the component list and the two routes of each version", () => {
   assert.deepEqual([...register(fixture).keys()].sort(), [
     "src/components.ts",
