@@ -194,8 +194,8 @@ the kit": the files of `master` can change after the tag.
    `docs-kit sync` writes. They must be there before the first install: pnpm reads
    `pnpm-workspace.yaml` (the packages that it links into the site) only at install.
 3. Replace each `TODO` (the values, the name and the port of `package.json`, the pages). Ports in
-   use: 4321 (the documentation and the blog), 4322 (migrations), 4323 (crest),
-   4324 (cli-options-parser), 4325 (talon). `README.md` and `AGENT.md` of `docs/` have no `TODO`:
+   use: 4321 (documentation), 4322 (migrations), 4323 (crest), 4324 (cli-options-parser),
+   4325 (talon). The blog, which is not on the kit, also uses 4321. `README.md` and `AGENT.md` of `docs/` have no `TODO`:
    add the facts of the site at their end if a reader needs them (the versions, the changelog, the
    release steps).
 4. The starter of a kit tag has the kit of that version in `package.json` (the file of the release:
@@ -220,6 +220,11 @@ the kit": the files of `master` can change after the tag.
 For a site that is a copy of the crest or migrations site. Take the kit files from the kit version
 of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `package/<path>`) or
 `git show kit-v<version>:docs-kit/<path>` in phalcon/assets.
+
+A site at the root of its repository (as docs.phalcon.io was) first goes into `docs/`: after step 1,
+move its files with `git mv` in a commit of its own, with no other change in them. git then follows
+the history of each page, and a local branch with changes in `src/` can still be rebased. The files
+that git ignores (`node_modules/`, `dist/`, `.astro/`) stay in the old place in each local copy.
 
 1. Build the site as it is, before any change, and keep its `dist/` as the baseline of step 7 in a
    folder that git ignores and that Tailwind does not scan (for example `docs/.tmp/baseline-dist/`).
@@ -246,6 +251,10 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
    it only tests the functions that the kit now has. Keep the files of `public/` that are the site's
    own; a file that only a deleted script read is no longer used: keep it (its address stays) or
    delete it.
+
+   Also keep the parts that only this site has: its own components, styles, scripts, Markdown
+   transforms and redirects. Name them in `src/lib/extend.mjs` ([The extension of a
+   site](#the-extension-of-a-site)).
 4. Copy the files of `starter/shared/` and the kit `nimbus.json` into `docs/` (the files that
    `docs-kit sync` writes): they replace `astro.config.ts`, `tsconfig.json`,
    `pnpm-workspace.yaml`, `nimbus.json` and `serve` of the copy (keep `serve` a program:
@@ -267,7 +276,8 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
 6. The repository `.gitignore`: the lines of `starter/new/gitignore.txt`.
    `.github/workflows/docs.yml`: the caller of `starter/new/docs.yml`, pinned as for a new site.
    The shared workflow publishes to the branch `production` (input `deploy-branch`): if the old
-   workflow publishes to another branch, give it in the caller (`with: deploy-branch: …`). The
+   workflow publishes to another branch, give it in the caller (`with: deploy-branch: …`). If the
+   changelog pages come from other repositories, take `CHANGELOG.md` out of the `paths`. The
    action pins now come from the kit: a site whose pins are newer than the pins of the kit goes
    back to the pins of the kit.
 7. `pnpm build` and `pnpm test`, then the cards in the Puppeteer image of the kit, from `docs/`:
@@ -290,6 +300,8 @@ of the pin: the release file (`tar -xzf phalcon-docs-kit-<version>.tgz`, then `p
    example `.bg-black\/40` in `Header.css`). The report shows the first 5 changed parts of each
    file, cut to 160 characters: to see each changed part in full, run
    `node node_modules/@phalcon/docs-kit/scripts/compare-dist.mjs --all <baseline> dist`.
+   Look at each component and style that the site keeps: it gets the text size and the line height
+   of the kit, which can make it larger or move it.
    `check-sites.mjs` cannot check the site before the move is merged (it clones the default
    branch): run the other checks in the site (`pnpm typecheck`, `pnpm lint:docs`,
    `pnpm exec docs-kit nimbus check`, `pnpm exec docs-kit check-icons`).
