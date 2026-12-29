@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Run a command of the docs kit in the phalcon-docs image (Node 26, pnpm 10,
+# Run a command of the docs kit in the phalcon-docs image (Node 26, pnpm 11,
 # git). There are no tools on the host.
 #
 #   docs-kit/run pnpm install                       # in docs-kit/

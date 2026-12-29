@@ -15,6 +15,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 ### Changed
 
 - `starter/shared/astro.config.ts` calls `nimbusOptions(settings)`: before, `nimbusOptions` was an object. `docs-kit sync` writes the file into each site.
+- The image `phalcon-docs` has pnpm 11.29.0, the version of the kit and of the sites. With pnpm 10, each start of a container downloaded pnpm 11.29.0, and `docs/serve` did not start with no network. Run `docs/serve --build` once on each computer.
 - Each site needs one run of `pnpm exec docs-kit tokens` in `docs/`, for the tokens `--ph-light-marker` and `--ph-dark-marker`. The docs workflow gets them before each build, so a deploy also works without it.
 
 ## [2.6.0](https://github.com/phalcon/assets/releases/tag/kit-v2.6.0) (2026-12-28)

@@ -18,6 +18,16 @@ test("the lock files of the kit and of the fixture have the exact nimbus-docs ve
   }
 });
 
+test("the image has the pnpm version of the kit, of the starter and of the fixture", () => {
+  // With another version, pnpm downloads the version of package.json at each start of a container, so nothing starts
+  // with no network.
+  const image = /\bpnpm@(\S+)/.exec(read("../resources/docker/Dockerfile"))?.[1];
+
+  for (const file of ["../package.json", "../starter/new/package.json", "../../docs-kit-fixture/docs/package.json"]) {
+    assert.equal(JSON.parse(read(file)).packageManager, `pnpm@${image}`, file);
+  }
+});
+
 test("the version check finds a lock with another nimbus-docs", () => {
   assert.deepEqual(nimbusVersions("'@cloudflare/nimbus-docs@0.20.0':\n'@cloudflare/nimbus-docs@0.21.0(astro@7.3.8)':\n"), ["0.20.0", "0.21.0"]);
 });
