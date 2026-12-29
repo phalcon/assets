@@ -295,7 +295,7 @@ export function rawUrl(source) {
 /**
  * @param {{ repository: string, branch: string, file: string }} source
  * @param {typeof fetch} fetchImpl
- * @returns {Promise<string>} The text of the file. Rejects, with the address, when GitHub does not give the file in 30 seconds.
+ * @returns {Promise<string>} The text of the file, with LF line ends. Rejects, with the address, when GitHub does not give the file in 30 seconds.
  */
 export async function fetchSource(source, fetchImpl = fetch) {
   const url = rawUrl(source);
@@ -304,7 +304,7 @@ export async function fetchSource(source, fetchImpl = fetch) {
   try {
     const response = await fetchImpl(url, { signal: AbortSignal.timeout(30_000) });
     if (response.ok) {
-      return await response.text();
+      return (await response.text()).replaceAll("\r\n", "\n");
     }
     cause = `HTTP ${response.status}`;
   } catch (error) {

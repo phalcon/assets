@@ -371,6 +371,13 @@ test("fetchSource gives the text of a source, with a time limit, and rejects on 
   await assert.rejects(fetchSource(REMOTE[0], fetchOf({ [url]: 404 })), { message: `Cannot get ${url}: HTTP 404` });
 });
 
+test("fetchSource gives a file with Windows line ends the line ends that the pages read", async () => {
+  // The file is in another repository: this site cannot correct it.
+  const [{ text }] = REMOTE_TEXTS;
+
+  assert.equal(await fetchSource(REMOTE[0], fetchOf({ [rawUrl(REMOTE[0])]: text.replaceAll("\n", "\r\n") })), text);
+});
+
 test("remoteSources rejects when one file fails, or has no release that is out", async () => {
   const [five, six] = REMOTE.map(rawUrl);
   const [{ text }] = REMOTE_TEXTS;
