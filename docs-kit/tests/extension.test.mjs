@@ -64,6 +64,26 @@ test("a component, a style or a script with no file stops, and the message has i
   assert.match(await problemOf("no-script", 'export const scripts = ["scripts/none.ts"];\n'), /src\/scripts\/none\.ts/);
 });
 
+test("an export with a value of the wrong type stops, and the message says what the kit reads", async () => {
+  const cases = [
+    ["components", "[]", "an object of names and paths"],
+    ["components", "{ Probe: 5 }", "an object of names and paths"],
+    ["hastPlugins", "{}", "a list of plugins"],
+    ["markdownComponents", '{ Probe: () => "x" }', "an object of names and { revision, render }"],
+    ["markdownComponents", '{ Probe: { render: () => "x" } }', "an object of names and { revision, render }"],
+    ["redirectRules", '["/a /b 301"]', "a function that gives a list of lines"],
+    ["redirects", '[["/a", "/b"]]', "an object of old and new addresses"],
+    ["scripts", "{ a: 1 }", "a list of paths"],
+    ["styles", '"styles/tokens.css"', "a list of paths"],
+    ["styles", "null", "a list of paths"],
+  ];
+
+  // Node keeps a module that it loaded: each case has a site of its own.
+  for (const [index, [name, value, expected]] of cases.entries()) {
+    assert.equal(await problemOf(`type-${index}`, `export const ${name} = ${value};\n`), `docs-kit: src/lib/extend.mjs: "${name}" must be ${expected}`, `${name} = ${value}`);
+  }
+});
+
 test("a component name of the kit, or a name that MDX reads as an HTML tag, stops", async () => {
   assert.match(await problemOf("kit-name", 'export const components = { Tabs: "lib/site.mjs" };\n'), /Tabs.*the kit has/);
   assert.match(await problemOf("lower-name", 'export const components = { probe: "lib/site.mjs" };\n'), /probe.*uppercase/);

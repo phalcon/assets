@@ -119,8 +119,8 @@ export const markdownComponents = { ApiItem: { revision: "1", render: apiItemMar
 export const styles = ["styles/api.css"];
 ```
 
-`docs-kit register` stops for an export that the kit does not read, a component name that cannot
-work, and a file that does not exist. The file must not import a generated file: `docs-kit register`
+`docs-kit register` stops for an export that the kit does not read, a value of the wrong type, a
+component name that cannot work, and a file that does not exist. The file must not import a generated file: `docs-kit register`
 reads it before it writes them.
 
 ## Version markers
