@@ -10,6 +10,11 @@
     "folder": "docs"
   },
   {
+    "name": "documentation",
+    "repository": "phalcon/documentation",
+    "folder": "docs"
+  },
+  {
     "name": "migrations",
     "repository": "phalcon/migrations",
     "folder": "docs"
