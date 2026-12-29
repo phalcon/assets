@@ -103,7 +103,7 @@ optional, and each path starts at `src/`:
 
 | Export | What it is |
 |---|---|
-| `components` | The MDX components of the site: `{ ApiItem: "components/api/ApiItem.astro" }`. The name starts with an uppercase letter and is not a name of the kit. |
+| `components` | The MDX components of the site: `{ ApiItem: "components/api/ApiItem.astro" }`. The name starts with an uppercase letter and is not a name of the kit. A partial can also use them. |
 | `styles` | Stylesheets, for example `["styles/api.css"]`. The version pages load them after the styles of the kit. |
 | `scripts` | Scripts, for example `["scripts/mermaid.ts"]`. The version pages run them. A click on a link does not load the page again: a script that changes a page listens to `astro:page-load`. |
 | `hastPlugins` | Transforms of the Markdown tree. They run after the ones of the kit. |
