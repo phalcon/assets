@@ -22,6 +22,7 @@ import { imageCopyProblems } from "./scripts/images.mjs";
 import { googleAnalytics, iconHead } from "./src/lib/head.mjs";
 import { pageRedirects, redirectLines } from "./src/lib/redirects.mjs";
 import { sinceMarkdown } from "./src/lib/since.mjs";
+import { allSidebars } from "./src/lib/version-sidebar.mjs";
 import { stableVersion } from "./src/lib/versions.mjs";
 
 /** The shared routes: the pattern and the file under src/pages/ of the kit. */
@@ -148,10 +149,10 @@ export function nimbusConfig({ root, values, generated, tools }) {
       deprecated: values.DEPRECATED,
     },
     // Each version route builds its own rail from src/sidebar/<version>.mjs.
-    // This global config is the newest version's navigation and serves
+    // This global config has the navigation of all versions and serves
     // nimbus's own helpers (breadcrumbs, llms.txt).
     sidebar: {
-      items: generated.sidebars[generated.versions[0]],
+      items: allSidebars(generated.versions, generated.sidebars),
       scope: "full",
       defaultCollapsed: true,
     },

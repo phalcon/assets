@@ -1,6 +1,7 @@
 import { mergeSearchIndexes } from "@cloudflare/nimbus-docs/client";
 import type { SearchProvider, SearchResult } from "@cloudflare/nimbus-docs/types";
-import { config, searchIndex } from "virtual:nimbus/config";
+import { searchIndex } from "virtual:nimbus/config";
+import { DEPRECATED } from "@site/lib/site.mjs";
 import { slashlessHref } from "@/lib/slashless-href.mjs";
 
 interface PagefindSubResult {
@@ -41,7 +42,7 @@ let indexedVersions = new Set<string>();
  * mark a deprecated-version page with `data-pagefind-filter="status:deprecated"`.
  */
 const excludeDeprecated: PagefindFilters | undefined =
-  config.versions && config.versions.deprecated && config.versions.deprecated.length > 0
+  DEPRECATED.length > 0
     ? { status: { none: "deprecated" } }
     : undefined;
 

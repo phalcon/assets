@@ -144,6 +144,16 @@ test("the search starts in the version of the page, and the reader can search al
   assert.match(provider, /slashlessHref\(/);
 });
 
+test("the search does not put the nimbus config into the browser script", () => {
+  // The config has the sidebars of all versions. An import of `config` puts all of it into the script of each page.
+  const provider = read("src/components/ui/search/providers/pagefind.ts");
+
+  assert.match(provider, /^import \{ searchIndex \} from "virtual:nimbus\/config";$/m);
+  assert.match(provider, /^import \{ DEPRECATED \} from "@site\/lib\/site\.mjs";$/m);
+  // A search of all versions leaves out the deprecated versions, when the site has some.
+  assert.match(provider, /DEPRECATED\.length > 0\s+\? \{ status: \{ none: "deprecated" \} \}\s+: undefined;/);
+});
+
 test("the drawer borrows the one sidebar tree, with the mechanism of nimbus", () => {
   const layout = read("src/layouts/DocsLayout.astro");
   const drawer = layout.slice(layout.indexOf("<dialog"), layout.indexOf("</dialog>"));

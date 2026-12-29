@@ -1,5 +1,5 @@
 /**
- * Sidebar tree of one documentation version.
+ * Sidebar tree of one documentation version, and its breadcrumbs.
  *
  * nimbus has one global `sidebar.items`; every version of these docs has
  * its own navigation (`src/sidebar/<version>.mjs`, generated from that
@@ -51,6 +51,56 @@ export function buildVersionSidebar(items, indexed, currentSlug) {
   };
 
   return build(items);
+}
+
+/**
+ * The one sidebar that nimbus gets: the items of all versions in one list.
+ * nimbus finds a page in it by its address, which has the version. It uses it
+ * for the breadcrumbs and for the order of `/<version>/llms.txt`.
+ *
+ * A bare slug has no version, and nimbus warns when another version does not
+ * have the page. It becomes a link with the slug as its label:
+ * `versionBreadcrumbs()` gives the title.
+ *
+ * @param {string[]} versions - The versions, newest first.
+ * @param {Record<string, Array>} sidebars - The config items of each version.
+ * @returns {Array} Config items.
+ */
+export function allSidebars(versions, sidebars) {
+  const withVersion = (items, version) => items.map((item) => {
+    if (typeof item === "string") return { label: item, link: `/${version}/${item}` };
+
+    return "items" in item ? { ...item, items: withVersion(item.items, version) } : item;
+  });
+
+  return versions.flatMap((version) => withVersion(sidebars[version], version));
+}
+
+/**
+ * The breadcrumbs of a page, from the ones that nimbus makes with
+ * `allSidebars()`. They start at the introduction of the version (`/` leads to
+ * the stable version). The version picker shows the version, so they do not. A
+ * sidebar group with the name "Home" would show it two times.
+ *
+ * @param {{ label: string, href?: string }[]} trail - `getBreadcrumbs()`; a group has no `href`.
+ * @param {string} version
+ * @param {Array<{ entry: { id: string }, title: string, url: string }>} indexed -
+ *   Indexed entries of the version's collection.
+ * @returns {{ label: string, href?: string }[]}
+ */
+export function versionBreadcrumbs(trail, version, indexed) {
+  const root = `/${version}`;
+  const byUrl = new Map(indexed.map((item) => [routeKey(item.url), item]));
+  const crumbs = trail
+    .slice(1)
+    .filter(({ label, href }) => (href === undefined ? label !== "Home" : routeKey(href) !== root))
+    .map((crumb) => {
+      const page = crumb.href === undefined ? undefined : byUrl.get(routeKey(crumb.href));
+
+      return page?.entry.id === crumb.label ? { ...crumb, label: page.title } : crumb;
+    });
+
+  return [{ label: "Home", href: `${root}/introduction` }, ...crumbs];
 }
 
 // The rail links to the slashless form of a route (`trailingSlash: "never"`

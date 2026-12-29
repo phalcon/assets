@@ -2,6 +2,20 @@
 
 All notable changes are documented here. The format is based on [Keep a Changelog][keep_a_changelog] and this project adheres to [Semantic Versioning][semantic_versioning].
 
+## [2.7.1](https://github.com/phalcon/assets/releases/tag/kit-v2.7.1) (2026-12-29)
+
+### Changed
+
+- "Home" in the breadcrumbs goes to the introduction of the version of the page. Before, it went to the stable version.
+- The breadcrumbs do not show the version number, and they leave out a sidebar group with the name "Home".
+- The search script is smaller: it does not have the nimbus config in it.
+
+### Fixed
+
+- The breadcrumbs of each version have the groups and the labels of its own sidebar. Before, only the newest version had them, and most pages of the other versions showed names made from the address.
+- `/<version>/llms.txt` of each version has the order of its own sidebar. Before, only the newest version had it.
+- A build gives no nimbus warning for a page of a sidebar that only another version has. It also gives none for a page name that no version has: the sidebar leaves such a name out, as before.
+
 ## [2.7.0](https://github.com/phalcon/assets/releases/tag/kit-v2.7.0) (2026-12-28)
 
 ### Added

@@ -18,7 +18,7 @@ import {
 import { components } from "../../components";
 import { versionBanner } from "@phalcon/docs-kit/lib/versions.mjs";
 import * as values from "../../lib/site.mjs";
-import { buildVersionSidebar } from "@phalcon/docs-kit/lib/version-sidebar.mjs";
+import { buildVersionSidebar, versionBreadcrumbs } from "@phalcon/docs-kit/lib/version-sidebar.mjs";
 import { sidebars } from "../../versions.generated.mjs";
 
 const VERSION = "__VERSION__";
@@ -43,7 +43,9 @@ const prevNext = await getPrevNext(currentSlug, {
 });
 // Pass the collection so breadcrumbs resolve against this version, not the
 // empty primary collection.
-const breadcrumbs = await getBreadcrumbs(currentSlug, { collection: entry.collection });
+// The dev server shows a draft, but the index does not have it.
+const current = { entry, title: entry.data.title, url: currentSlug };
+const breadcrumbs = versionBreadcrumbs(await getBreadcrumbs(currentSlug, { collection: entry.collection }), VERSION, [...indexed, current]);
 const editUrl = await getEditUrl(entry);
 const lastUpdated = entry.data.lastUpdated ?? await getLastUpdated(entry);
 const tocConfig = entry.data.tableOfContents;
