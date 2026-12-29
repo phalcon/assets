@@ -82,7 +82,7 @@ The tools run in Docker:
 
 - Install: `docs-kit/run pnpm install`
 - Tests: `docs-kit/run pnpm test`
-- The fixture site (`docs-kit-fixture/`: a stable version, a pre-release and a deprecated version), with `docs-kit/run --in docs-kit-fixture/docs` before each command:
+- The fixture site (`docs-kit-fixture/`: a stable version, a pre-release, a deprecated version, a version with only a major number, and an extension file), with `docs-kit/run --in docs-kit-fixture/docs` before each command:
   - after a kit change, `pnpm install --force` (the fixture has a copy of the kit);
   - `pnpm build`, `pnpm test`, `pnpm lint:docs`, `pnpm exec docs-kit nimbus check`, `pnpm typecheck`.
 - The sites on the kit (`docs-kit/sites.json`), built and checked with the packed kit of the work tree: `docs-kit/run node scripts/check-sites.mjs [name]`.

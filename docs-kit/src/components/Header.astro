@@ -22,7 +22,7 @@ import { SearchTrigger } from "./ui/search";
 import { VersionSwitcher } from "./ui/version-switcher";
 import { config } from "virtual:nimbus/config";
 import * as values from "@site/lib/site.mjs";
-import { download, github, links, menus, siteMark } from "../lib/site-nav.mjs";
+import { download, github, links, menus, navTitle, siteMark } from "../lib/site-nav.mjs";
 import { cphalconStars, formatStars } from "@site/lib/stars.mjs";
 import repositories from "@site/repositories.json?raw";
 
@@ -53,7 +53,7 @@ const mark = siteMark(values);
     <div class="flex items-center gap-3">
       <a href="/" class="ph-nav__brand">
         <img src="/falcon.svg" alt="" class="ph-nav__logo" />
-        <span class="ph-nav__name">{values.SITE_TITLE}</span>
+        <span class="ph-nav__name">{navTitle(values)}</span>
         {mark && <img src={mark} alt="" width="35" height="20" class="max-sm:hidden" />}
       </a>
       <VersionSwitcher collection={collection} entryId={entryId} />

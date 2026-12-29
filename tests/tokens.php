@@ -22,10 +22,11 @@ $check = static function (string $label, bool $ok) use (&$results): void {
 };
 
 /*
- * A correct tokens file with two colors only. In the light tone, code-bg is
- * white and every other role is black. The dark tone is the reverse. Thus
- * every syntax role has a contrast of 21:1. $extra adds lines at the end of
- * the rule, and $remove drops tokens by name.
+ * A correct tokens file with two colors only. In the light tone, code-bg and
+ * marker are white and every other role is black. The dark tone is the
+ * reverse. Thus every syntax role has a contrast of 21:1 on code-bg, and the
+ * marker on bg. $extra adds lines at the end of the rule, and $remove drops
+ * tokens by name.
  */
 $fixture = static function (string $extra = '', string ...$remove): string {
     $tokens = [
@@ -36,8 +37,9 @@ $fixture = static function (string $extra = '', string ...$remove): string {
     ];
 
     foreach (REQUIRED_ROLES as $role) {
-        $tokens['--ph-light-' . $role] = 'code-bg' === $role ? 'var(--ph-white)' : 'var(--ph-black)';
-        $tokens['--ph-dark-' . $role] = 'code-bg' === $role ? 'var(--ph-black)' : 'var(--ph-white)';
+        $reverse = in_array($role, ['code-bg', 'marker'], true);
+        $tokens['--ph-light-' . $role] = $reverse ? 'var(--ph-white)' : 'var(--ph-black)';
+        $tokens['--ph-dark-' . $role] = $reverse ? 'var(--ph-black)' : 'var(--ph-white)';
     }
 
     $body = '';
@@ -98,6 +100,26 @@ $check(
         "    --ph-gray: #767676;\n    --ph-light-syntax-comment: var(--ph-gray);\n",
         '--ph-light-syntax-comment'
     ))
+);
+
+$check(
+    'tokenProblems accepts a marker color at 4.54:1 on the background of the page',
+    [] === tokenProblems($fixture(
+        "    --ph-gray: #767676;\n    --ph-light-bg: var(--ph-white);\n    --ph-light-marker: var(--ph-gray);\n",
+        '--ph-light-bg',
+        '--ph-light-marker'
+    ))
+);
+$check(
+    'tokenProblems rejects a marker color that does not show on the background of the page',
+    $finds(
+        $fixture("    --ph-light-marker: var(--ph-black);\n", '--ph-light-marker'),
+        '--ph-light-marker: contrast 1.00:1 on --ph-light-bg, below 4.5:1'
+    )
+);
+$check(
+    'tokenProblems rejects a file with no marker color',
+    $finds($fixture('', '--ph-light-marker', '--ph-dark-marker'), '--ph-dark-marker: missing')
 );
 
 // tokenProblems: structure

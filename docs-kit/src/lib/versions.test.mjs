@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { indexedVersions, llmsVersions, stableVersion, versionBanner, versionTag } from "./versions.mjs";
+import { indexedVersions, llmsVersions, productName, stableVersion, versionBanner, versionTag } from "./versions.mjs";
 
 /** The version values of a site, as src/lib/site.mjs of a site has them. */
 function siteValues(stable, prereleases = {}, deprecated = [], title = "Phalcon Crest") {
@@ -24,6 +24,19 @@ test("the banner names the title of another site", () => {
   const values = siteValues(["5.0"], { "6.0": "alpha" }, ["4.0"], "Phalcon Migrations");
 
   assert.ok(versionBanner("6.0", values).content.includes("Phalcon Migrations <strong>6.0</strong> (alpha)"));
+});
+
+test("the product name is PRODUCT_NAME, or the title of the site", () => {
+  assert.equal(productName({ SITE_TITLE: "Phalcon Crest" }), "Phalcon Crest");
+  assert.equal(productName({ SITE_TITLE: "Phalcon Crest", PRODUCT_NAME: "" }), "Phalcon Crest");
+  assert.equal(productName({ SITE_TITLE: "Phalcon Documentation", PRODUCT_NAME: "Phalcon" }), "Phalcon");
+});
+
+test("the banners name the product, not the title of its documentation", () => {
+  const values = { ...siteValues(["5"], { "7": "alpha" }, [], "Phalcon Documentation"), PRODUCT_NAME: "Phalcon" };
+
+  assert.match(versionBanner("4", values).content, /documentation for Phalcon <strong>4<\/strong>/);
+  assert.match(versionBanner("7", values).content, /documentation for Phalcon <strong>7<\/strong> \(alpha\)/);
 });
 
 test("stable versions have no banner; others point to the stable release", () => {

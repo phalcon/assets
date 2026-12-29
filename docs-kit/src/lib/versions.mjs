@@ -1,10 +1,23 @@
 /**
  * The versions of a site: the picker tags, the versions of llms.txt and the
  * banners. Each function takes the values of the site (src/lib/site.mjs of
- * the site): `SITE_TITLE`, `STABLE_VERSIONS` (the stable releases, newest
- * first), `PRERELEASES` (the versions that are not stable yet, with their
- * tag) and `DEPRECATED` (the versions that are no longer maintained).
+ * the site): `SITE_TITLE`, `PRODUCT_NAME` (optional), `STABLE_VERSIONS` (the
+ * stable releases, newest first), `PRERELEASES` (the versions that are not
+ * stable yet, with their tag) and `DEPRECATED` (the versions that are no
+ * longer maintained).
  */
+
+/**
+ * The name of the software that a version belongs to: the banners, the
+ * changelog pages and the version markers use it. It is the title of the site,
+ * or `PRODUCT_NAME` when the title names the documentation.
+ *
+ * @param {{ SITE_TITLE: string, PRODUCT_NAME?: string }} values
+ * @returns {string}
+ */
+export function productName(values) {
+  return values.PRODUCT_NAME || values.SITE_TITLE;
+}
 
 /**
  * The version that `/` and `/latest/` lead to: the first stable release.
@@ -72,7 +85,7 @@ export function llmsVersions(versions, values) {
  * page of the current version.
  *
  * @param {string} version - The version of the page, e.g. `5.20`.
- * @param {{ SITE_TITLE: string, STABLE_VERSIONS: string[], PRERELEASES: Record<string, string>, DEPRECATED: string[] }} values
+ * @param {{ SITE_TITLE: string, PRODUCT_NAME?: string, STABLE_VERSIONS: string[], PRERELEASES: Record<string, string>, DEPRECATED: string[] }} values
  * @returns {{ content: string, type: "caution" } | null}
  */
 export function versionBanner(version, values) {
@@ -87,14 +100,14 @@ export function versionBanner(version, values) {
   if (prerelease) {
     return {
       content:
-        `You are reading the documentation for ${values.SITE_TITLE} <strong>${version}</strong> (${prerelease}). ` +
+        `You are reading the documentation for ${productName(values)} <strong>${version}</strong> (${prerelease}). ` +
         `${link} remains the current stable release.`,
       type: "caution",
     };
   }
   return {
     content:
-      `You are reading the documentation for ${values.SITE_TITLE} <strong>${version}</strong>. ` +
+      `You are reading the documentation for ${productName(values)} <strong>${version}</strong>. ` +
       `The current stable release is ${link}.`,
     type: "caution",
   };

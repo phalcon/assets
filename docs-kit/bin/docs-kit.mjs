@@ -18,7 +18,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { changelogPages } from "../scripts/changelog.mjs";
+import { writeChangelog } from "../scripts/changelog-site.mjs";
+import { loadExtension } from "../scripts/extension.mjs";
 import { register } from "../scripts/register-versions.mjs";
 import { ensureSite, loadSite, SiteError } from "../scripts/site.mjs";
 
@@ -62,24 +63,12 @@ function runTool(packageName, binName, args, siteRoot) {
 /** Writes the generated files. src/pages/ of a site has only generated files: it is written again from nothing. */
 async function registerSite(siteRoot) {
   ensureSite(siteRoot);
+  const files = register(siteRoot, await loadExtension(siteRoot));
   rmSync(join(siteRoot, "src/pages"), { recursive: true, force: true });
 
-  for (const [path, text] of register(siteRoot)) {
+  for (const [path, text] of files) {
     mkdirSync(dirname(join(siteRoot, path)), { recursive: true });
     writeFileSync(join(siteRoot, path), text, "utf8");
-  }
-
-  return 0;
-}
-
-/** Writes the changelog page of each version, from the files of the repository (the parent of the site). */
-async function changelogSite(siteRoot) {
-  const site = await loadSite(siteRoot);
-  const { CHANGELOG, SITE_TITLE } = site.values;
-  const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
-
-  for (const [version, page] of changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE })) {
-    writeFileSync(join(siteRoot, `src/content/docs-${version}/changelog.md`), page, "utf8");
   }
 
   return 0;
@@ -106,7 +95,10 @@ const COMMANDS = {
   },
   changelog: {
     help: "changelog         write the changelog page of each version",
-    run: (siteRoot) => changelogSite(siteRoot),
+    run: async (siteRoot) => {
+      await writeChangelog(siteRoot);
+      return 0;
+    },
   },
   "new-version": {
     help: "new-version <from> <to>   copy the pages and the sidebar of a version",

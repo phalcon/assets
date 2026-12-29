@@ -45,6 +45,17 @@ export const download = "https://phalcon.io/download";
 /** The GitHub link, with the star count of cphalcon. */
 export const github = "https://github.com/phalcon/cphalcon";
 
+/**
+ * The name of the site in the nav: the `SITE_NAV_TITLE` value of the site, or
+ * its title. A long title does not fit on one line of a small screen.
+ *
+ * @param {{ SITE_TITLE: string, SITE_NAV_TITLE?: string }} values the values of the site
+ * @returns {string}
+ */
+export function navTitle(values) {
+  return values.SITE_NAV_TITLE || values.SITE_TITLE;
+}
+
 /** A package name, the only `SITE_MARK` value with a mark: lowercase letters, digits and hyphens. */
 export const MARK_NAME = /^[a-z0-9][a-z0-9-]*$/;
 

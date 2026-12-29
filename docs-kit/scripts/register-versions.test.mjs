@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { COMPONENT_NAMES } from "../src/component-names.mjs";
+import { workFolder } from "../tests/support.mjs";
 import { contentConfig, register, registry, route, sortVersions, versionsOf } from "./register-versions.mjs";
 
 const fixture = fileURLToPath(new URL("fixtures/register/", import.meta.url));
@@ -23,6 +25,17 @@ test("the versions are sorted newest first, by the numbers of the major and the 
 
 test("the versions are the docs-<version> folders; docs and partials are not versions", () => {
   assert.deepEqual(versionsOf(`${fixture}src/content`), ["6.0", "5.0"]);
+});
+
+test("a folder with only a major number is a version, and it sorts as <major>.0", () => {
+  assert.deepEqual(sortVersions(["3.4", "5", "4.2", "6", "5.1"]), ["6", "5.1", "5", "4.2", "3.4"]);
+
+  const content = workFolder("major-versions");
+  for (const name of ["docs", "docs-5", "docs-6", "docs-4.2", "docs-5.1.2", "docs-next", "partials"]) {
+    mkdirSync(join(content, name));
+  }
+
+  assert.deepEqual(versionsOf(content), ["6", "5", "4.2"]);
 });
 
 test("the content config has the empty primary collection, one collection for each version, and the partials", () => {
@@ -77,7 +90,7 @@ test("the version route imports the kit by its package name", () => {
 
   for (const line of [
     'from "@phalcon/docs-kit/layouts/DocsLayout.astro"',
-    'from "@phalcon/docs-kit/components"',
+    'from "../../components"',
     'from "@phalcon/docs-kit/lib/version-sidebar.mjs"',
     'from "@phalcon/docs-kit/lib/versions.mjs"',
     'from "../../lib/site.mjs"',
@@ -104,4 +117,36 @@ test("register writes the MDX component list", () => {
   for (const name of COMPONENT_NAMES) {
     assert.ok(text.includes(`\n  ${name}: kit.${name},\n`), name);
   }
+});
+
+/** An extension with one component, one style and one script (docs-kit/scripts/extension.mjs). */
+const EXTENSION = {
+  components: { Probe: "components/Probe.astro" },
+  scripts: ["scripts/probe.ts"],
+  styles: ["styles/probe.css"],
+};
+
+test("a site with no extension gets no import, no script and an empty extension", () => {
+  const files = register(fixture);
+
+  assert.match(files.get("src/versions.generated.mjs"), /^export const extension = \{\};$/m);
+  assert.doesNotMatch(files.get("src/components.ts"), /\.astro|__[A-Z_]+__/);
+  assert.doesNotMatch(files.get("src/pages/5.0/[...slug].astro"), /<script>|\.css"|__[A-Z_]+__/);
+  assert.doesNotMatch(files.get("src/pages/5.0/[...slug].astro"), /\n\n<\/DocsLayout>|DocsLayout\.astro";\n\n/, "no empty line");
+});
+
+test("the components of the extension come after the components of the kit, one key for each", () => {
+  const text = register(fixture, EXTENSION).get("src/components.ts");
+
+  assert.match(text, /^import Probe from "\.\/components\/Probe\.astro";$/m);
+  assert.match(text, /\n {2}Tabs: kit\.Tabs,\n {2}Probe,\n\};/);
+});
+
+test("the version route imports the styles after the layout, and has one script tag for each script", () => {
+  const files = register(fixture, EXTENSION);
+  const page = files.get("src/pages/5.0/[...slug].astro");
+
+  assert.ok(page.indexOf('import "../../styles/probe.css";') > page.indexOf("layouts/DocsLayout.astro"));
+  assert.match(page, /<script>\n {4}import "\.\.\/\.\.\/scripts\/probe\.ts";\n {2}<\/script>\n<\/DocsLayout>/);
+  assert.match(files.get("src/versions.generated.mjs"), /^export \* as extension from "\.\/lib\/extend\.mjs";$/m);
 });

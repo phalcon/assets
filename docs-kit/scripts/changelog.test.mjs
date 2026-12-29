@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { changelogPage, changelogPages, folderOf, formatProblems, releases } from "./changelog.mjs";
+import { changelogPage, changelogPages, fetchSource, folderOf, formatProblems, rawUrl, releases, remoteSources, sourcePages } from "./changelog.mjs";
 
 const SITE = {
   name: "Phalcon Migrations",
@@ -152,6 +152,11 @@ test("folderOf gives Unreleased to the newest folder, and a release to the newes
   assert.equal(folderOf("5.10.0", ["5.9", "5.10"]), "5.10");
 });
 
+test("a folder with only a major number gets all the releases of the major", () => {
+  assert.equal(folderOf("5.25.1", ["6", "5", "4.2"]), "5");
+  assert.equal(folderOf("6.0.0 RC 4", ["6", "5", "4.2"]), "6");
+});
+
 test("changelogPage has the frontmatter, the link to the changelog file, the releases, and the link definitions at the end", () => {
   const page = changelogPage("6.0", releases(FORMAT, "CHANGELOG.md").slice(0, 2), SITE);
 
@@ -295,4 +300,89 @@ test("formatProblems: the Unreleased link is there only with its heading, for th
   assert.deepEqual(formatProblems(IN_FORMAT, FORMAT_FILE, { ...FORMAT_SITE, branch: "3.0.x" }), [
     'CHANGELOG.md: the heading "## [Unreleased]" has no link "[Unreleased]: https://github.com/phalcon/crest/commits/3.0.x"',
   ]);
+});
+
+/** The changelog files of two other repositories, one for each major. */
+const REMOTE = [
+  { major: "5", repository: "https://github.com/phalcon/cphalcon", branch: "master", file: "CHANGELOG-5.0.md" },
+  { major: "6", repository: "https://github.com/phalcon/phalcon", branch: "v6.0.x", file: "CHANGELOG.md" },
+];
+
+/** A changelog file with one entry for each release. */
+const fileOf = (names) => names.map((name) => `## [${name}](https://example.com/${name}) (2026-01-01)\n\n### Fixed\n\n- Fixed ${name}\n`).join("\n");
+
+const FIVE = ["5.25.0", "5.24.2", "5.10.0", "5.0.0", "5.0.0alpha1"];
+const SIX = ["6.1.0", "6.0.0 RC 4"];
+const REMOTE_TEXTS = [{ ...REMOTE[0], text: fileOf(FIVE) }, { ...REMOTE[1], text: fileOf(SIX) }];
+
+/** A fetch that gives each address its text, or the HTTP status of the address. */
+const fetchOf = (answers) => async (url) => {
+  const answer = answers[url];
+
+  return typeof answer === "number" ? { ok: false, status: answer, text: async () => "" } : { ok: true, status: 200, text: async () => answer };
+};
+
+test("sourcePages writes a page for each version of a major with a source, and none for the others", () => {
+  const pages = sourcePages(REMOTE_TEXTS, ["6", "5", "4.2", "3.4"], "Phalcon");
+
+  assert.deepEqual([...pages.keys()], ["6", "5"]);
+  assert.deepEqual(headings(pages.get("6")), SIX);
+  assert.deepEqual(headings(pages.get("5")), FIVE);
+  assert.ok(pages.get("6").includes("(https://github.com/phalcon/phalcon/blob/v6.0.x/CHANGELOG.md)"));
+  assert.ok(pages.get("5").includes('description: "The changes of each release of Phalcon 5."'));
+});
+
+test("sourcePages puts each release on the newest version of its major that is not newer than it", () => {
+  const pages = sourcePages(REMOTE_TEXTS, ["6.0", "5.24", "5.9", "5.4"], "Phalcon");
+
+  assert.deepEqual(headings(pages.get("5.24")), ["5.25.0", "5.24.2"]);
+  assert.deepEqual(headings(pages.get("5.9")), ["5.10.0"]);
+  assert.deepEqual(headings(pages.get("5.4")), ["5.0.0", "5.0.0alpha1"]);
+});
+
+test("sourcePages leaves out a release that is not out: Unreleased, or a heading with no date", () => {
+  const text = [
+    "## [Unreleased](https://github.com/phalcon/phalcon/releases/tag/vx.x.x) (2026-xx-xx)\n\n### Fixed\n\n- Fixed a\n",
+    "## [6.0.1](https://github.com/phalcon/phalcon/releases/tag/v6.0.1) (2026-xx-xx)\n\n### Fixed\n\n- Fixed b\n",
+    fileOf(["6.0.0"]),
+  ].join("\n");
+  const page = sourcePages([{ ...REMOTE[1], text }], ["6"], "Phalcon").get("6");
+
+  assert.deepEqual(headings(page), ["6.0.0"]);
+  assert.doesNotMatch(page, /vx\.x\.x|xx-xx/);
+});
+
+test("rawUrl gives the raw address of a source", () => {
+  assert.equal(rawUrl(REMOTE[0]), "https://raw.githubusercontent.com/phalcon/cphalcon/master/CHANGELOG-5.0.md");
+  assert.equal(rawUrl(REMOTE[1]), "https://raw.githubusercontent.com/phalcon/phalcon/v6.0.x/CHANGELOG.md");
+});
+
+test("fetchSource gives the text of a source, with a time limit, and rejects on HTTP 404", async () => {
+  const url = rawUrl(REMOTE[0]);
+  let options;
+  const fetchImpl = (address, init) => {
+    options = init;
+
+    return fetchOf({ [url]: "text" })(address);
+  };
+
+  assert.equal(await fetchSource(REMOTE[0], fetchImpl), "text");
+  assert.ok(options.signal instanceof AbortSignal);
+  await assert.rejects(fetchSource(REMOTE[0], fetchOf({ [url]: 404 })), { message: `Cannot get ${url}: HTTP 404` });
+});
+
+test("fetchSource gives a file with Windows line ends the line ends that the pages read", async () => {
+  // The file is in another repository: this site cannot correct it.
+  const [{ text }] = REMOTE_TEXTS;
+
+  assert.equal(await fetchSource(REMOTE[0], fetchOf({ [rawUrl(REMOTE[0])]: text.replaceAll("\n", "\r\n") })), text);
+});
+
+test("remoteSources rejects when one file fails, or has no release that is out", async () => {
+  const [five, six] = REMOTE.map(rawUrl);
+  const [{ text }] = REMOTE_TEXTS;
+
+  assert.deepEqual(await remoteSources(REMOTE, fetchOf({ [five]: text, [six]: REMOTE_TEXTS[1].text })), REMOTE_TEXTS);
+  await assert.rejects(remoteSources(REMOTE, fetchOf({ [five]: text, [six]: 500 })), { message: `Cannot get ${six}: HTTP 500` });
+  await assert.rejects(remoteSources(REMOTE, fetchOf({ [five]: text, [six]: "<html>Error</html>" })), { message: `No release in ${six}` });
 });

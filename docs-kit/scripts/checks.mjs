@@ -6,12 +6,16 @@
  * live tools of the site (src/lib/design-checks.mjs).
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { sinceProblems } from "../src/lib/since.mjs";
 import { siteImages } from "../src/lib/site-nav.mjs";
+import { slashlessHref } from "../src/lib/slashless-href.mjs";
+import { productName } from "../src/lib/versions.mjs";
 import { changelogPages, formatProblems, releases } from "./changelog.mjs";
+import { versionsWithChangelog } from "./changelog-site.mjs";
 import { imageCopyProblems } from "./images.mjs";
 import { loadSite } from "./site.mjs";
 import { syncFiles } from "./sync.mjs";
@@ -171,12 +175,22 @@ function lastLink(items) {
   return item && "items" in item ? lastLink(item.items) : item;
 }
 
+/** True when the sidebar has this link, at any place, with or without an end slash. */
+const hasLink = (items, link) => items.some((item) => ("items" in item ? hasLink(item.items, link) : slashlessHref(item.link ?? "") === link));
+
 /**
  * Each version ends its sidebar with its changelog page, each changelog file has the format (`formatProblems`), and
- * each release of the changelog files is on one page.
+ * each release of the changelog files is on one page. For the files of other repositories (a list), each version with
+ * a page has a link to it at any place, and the format is not checked: this repository cannot correct them.
  */
 function changelogProblems(siteRoot, site) {
-  const { CHANGELOG, SITE_TITLE } = site.values;
+  const { CHANGELOG } = site.values;
+  if (Array.isArray(CHANGELOG)) {
+    return versionsWithChangelog(CHANGELOG, site.versions)
+      .filter((version) => !hasLink(site.sidebars[version] ?? [], `/${version}/changelog`))
+      .map((version) => `${version}: the sidebar has no link to the changelog page (/${version}/changelog)`);
+  }
+
   const sidebarProblems = site.versions
     .filter((version) => lastLink(site.sidebars[version] ?? [])?.link !== `/${version}/changelog`)
     .map((version) => `${version}: the last link of the sidebar is not the changelog page (/${version}/changelog)`);
@@ -188,7 +202,7 @@ function changelogProblems(siteRoot, site) {
   const sources = CHANGELOG.files.map((file) => ({ file, text: readFileSync(join(siteRoot, "..", file), "utf8") }));
   const formatted = sources.flatMap(({ file, text }) => formatProblems(text, file, CHANGELOG));
   const total = sources.reduce((count, source) => count + releases(source.text, source.file).length, 0);
-  const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: SITE_TITLE });
+  const pages = changelogPages(sources, site.versions, { ...CHANGELOG, name: productName(site.values) });
   const shown = [...pages.values()].reduce((count, page) => count + [...page.matchAll(/^## /gm)].length, 0);
   const counted = shown === total ? [] : [`the changelog pages show ${shown} of the ${total} releases of the changelog files`];
 
@@ -211,6 +225,19 @@ function gitignoreProblems(siteRoot, kitRoot) {
   const lines = new Set(existsSync(file) ? readFileSync(file, "utf8").split("\n").map((line) => line.trim()) : []);
 
   return wanted.filter((line) => !lines.has(line)).map((line) => `.gitignore of the repository has no line ${line}`);
+}
+
+/** The version markers (`<Since>`) of the pages: each one is a version that its folder can have. */
+function markerProblems(site) {
+  return site.versions.flatMap((version) => {
+    const folder = `docs-${version}`;
+    const root = join(site.root, "src/content", folder);
+
+    return readdirSync(root, { recursive: true })
+      .filter((file) => file.endsWith(".mdx"))
+      .sort()
+      .flatMap((file) => sinceProblems(readFileSync(join(root, file), "utf8"), version).map((problem) => `${folder}/${file}: ${problem}`));
+  });
 }
 
 /**
@@ -237,6 +264,7 @@ export async function siteChecks(siteRoot, kitRoot = KIT_ROOT) {
     result("starter", starterProblems(siteRoot, kitRoot)),
     { name: "pin", ...pinCheck(siteRoot) },
     result("changelog", changelogProblems(siteRoot, site)),
+    result("markers", markerProblems(site)),
     result("package-scripts", packageScriptProblems(siteRoot)),
     result("gitignore", gitignoreProblems(siteRoot, kitRoot)),
   ];
