@@ -3,7 +3,7 @@
         {
             "id": "phalcon/cphalcon",
             "url": "https://github.com/phalcon/cphalcon",
-            "stars": 10820,
+            "stars": 10819,
             "stable": {
                 "tag": "v5.25.0",
                 "version": "5.25.0",
@@ -107,7 +107,7 @@
         {
             "id": "phalcon/phalcon-devtools",
             "url": "https://github.com/phalcon/phalcon-devtools",
-            "stars": 1322,
+            "stars": 1321,
             "stable": {
                 "tag": "v4.2.0",
                 "version": "4.2.0",
